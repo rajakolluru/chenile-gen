@@ -2,6 +2,7 @@
   "initHook": "org.chenile.jgen.blueprint.wfservice.InitWfserviceBlueprint",
   "name": "wfservice",
   "description": "Generates a typical  Workflow service ",
+  "sinceVersion": "2.1.37",
   "templateFolder": "wfservice-template",
   "inputFields": [
     {

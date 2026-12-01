@@ -6,12 +6,12 @@ import jakarta.servlet.http.HttpServletRequest;
 
 import {{chenilePackage}}.base.response.GenericResponse;
 import {{chenilePackage}}.http.annotation.BodyTypeSelector;
+import {{chenilePackage}}.core.annotation.ChenileOperation;
 import {{chenilePackage}}.http.annotation.ChenileController;
 import {{chenilePackage}}.http.annotation.ChenileParamType;
 import {{chenilePackage}}.http.handler.ControllerSupport;
 {{#enableMCP}}
 import {{chenilePackage}}.mcp.model.ChenileMCP;
-import {{chenilePackage}}.mcp.model.ChenilePolymorph;
 {{/enableMCP}}
 import org.springframework.http.ResponseEntity;
 
@@ -38,8 +38,9 @@ public class {{Service}}Controller extends ControllerSupport{
 {{#security}}
     @SecurityConfig(authorities = {"some_premium_scope","test.premium"})
 {{/security}}
+    @ChenileOperation(contractName = "{{service}}RetrieveById", description = "Retrieve {{service}} by id")
 {{#enableMCP}}
-    @ChenileMCP(name = "{{service}}RetrieveById", description = "Retrieve {{service}} by id")
+    @ChenileMCP
 {{/enableMCP}}
 	public ResponseEntity<GenericResponse<StateEntityServiceResponse<{{Service}}>>> retrieve(
 			HttpServletRequest httpServletRequest,
@@ -51,8 +52,9 @@ public class {{Service}}Controller extends ControllerSupport{
 {{#security}}
     @SecurityConfig(authorities = {"some_premium_scope","test.premium"})
 {{/security}}
+    @ChenileOperation(contractName = "{{service}}Create", description = "Create a new {{service}}")
 {{#enableMCP}}
-    @ChenileMCP(name = "{{service}}Create", description = "Create a new {{service}}")
+    @ChenileMCP
 {{/enableMCP}}
 	public ResponseEntity<GenericResponse<StateEntityServiceResponse<{{Service}}>>> create(
 			HttpServletRequest httpServletRequest,
@@ -64,12 +66,12 @@ public class {{Service}}Controller extends ControllerSupport{
 	
 	@PatchMapping("/{{service}}/{id}/{eventID}")
 	@BodyTypeSelector("{{service}}BodyTypeSelector")
+	@ChenileOperation(contractName = "{{service}}ProcessById", description = "Process {{service}} workflow event by id")
 {{#enableMCP}}
-	@ChenileMCP(name = "{{service}}ProcessById", description = "Process {{service}} workflow event by id")
-	@ChenilePolymorph("{{service}}ProcessIdPolymorph")
+	@ChenileMCP
 {{/enableMCP}}
 {{#security}}
-    @SecurityConfig(authoritiesSupplier = "{{service}}EventAuthoritiesSupplier")
+    @SecurityConfig
 {{/security}}
 	public ResponseEntity<GenericResponse<StateEntityServiceResponse<{{Service}}>>> processById(
 			HttpServletRequest httpServletRequest,

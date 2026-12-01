@@ -46,11 +46,22 @@ public class ProcessDeploymentPlan {
             : List.of("serverDeploymentUrl", "workerDeploymentUrl"))
       if (!urls.add(input.get(key).toString().replaceAll("/+$", "")))
         throw new IllegalArgumentException("Mini-monolith deployment URLs must be distinct");
+    boolean topicPerClient =
+        Set.of("true", "y", "yes").contains(text(input, "topicPerClient").toLowerCase(Locale.ROOT));
+    input.put("topicPerClient", topicPerClient);
+    input.put("workTopicTemplate", text(input, "workTopic") + "-%{x-chenile-tenant-id}");
     Set<String> topics = new TreeSet<>();
     for (ProcessDef definition : definitions.values()) {
       if (definition.config == null) {
         definition.config = new LinkedHashMap<>();
       }
+      // With per-client topics the server names every topic <workTopic>-<tenant>, so a definition's
+      // own queue would be ignored: refuse it rather than drop it silently.
+      String ownQueue = definition.config.get("queue");
+      if (topicPerClient && ownQueue != null && !ownQueue.equals(text(input, "workTopic")))
+        throw new IllegalArgumentException(
+            "topicPerClient names the topic from workTopic; remove config.queue from "
+                + definition.processType);
       String topic = definition.config.computeIfAbsent("queue", ignored -> text(input, "workTopic"));
       if (topic == null || !topic.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,248}") || topic.equals("..")) {
         throw new IllegalArgumentException("Invalid Kafka queue for " + definition.processType);

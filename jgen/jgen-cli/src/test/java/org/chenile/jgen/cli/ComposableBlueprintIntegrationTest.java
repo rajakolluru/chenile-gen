@@ -88,6 +88,8 @@ class ComposableBlueprintIntegrationTest {
                 "jgen-blueprint", "blueprintName", "minimonolith", "monolith",
                 "mybatisQuery", "namespace", "chenile-service", "service");
         var provider = new ConfigProvider();
+        var config = provider.obtainDefaultConfig();
+        config.chenileVersion = "2.1.37";
         for (var entry : javaNames.entrySet()) {
             var blueprint = Registry.blueprints.get(entry.getKey());
             var field = blueprint.inputFields.stream().filter(f -> f.name.equals(entry.getValue())).findFirst().orElseThrow();
@@ -96,7 +98,7 @@ class ComposableBlueprintIntegrationTest {
             for (String invalid : List.of("order-service", "class", "../escape", "1service")) {
                 Map<String,Object> input = new HashMap<>(Map.of(field.name, invalid, "destFolder", temporary.toString()));
                 var error = assertThrows(IllegalArgumentException.class, () -> new BlueprintExecutor().execute(
-                        blueprint, provider.obtainDefaultConfig(), input), entry.getKey() + ": " + invalid);
+                        blueprint, config, input), entry.getKey() + ": " + invalid);
                 assertTrue(error.getMessage().contains(field.name), error.getMessage());
             }
         }

@@ -2,6 +2,9 @@ package {{packageName}}.configuration;
 
 import {{packageName}}.bootstrap.GeneratedProcessBootstrap;
 import org.chenile.orchestrator.process.config.reader.ProcessConfigurator;
+{{#topicPerClient}}
+import org.chenile.orchestrator.process.QueueBasedProcessStarter;
+{{/topicPerClient}}
 import org.chenile.orchestrator.process.configuration.dao.ProcessDefinitionRepository;
 import org.chenile.pubsub.configuration.PubSubConfiguration;
 import org.chenile.pubsub.kafka.configuration.KafkaConfiguration;
@@ -33,5 +36,17 @@ public class {{Application}}ProcessConfiguration {
         return new GeneratedProcessBootstrap(processConfigurator, processDefinitionRepository,
                 schedulerDefinitionRepository, scheduleService, objectMapper, transactionManager);
     }
+{{#topicPerClient}}
+
+    /**
+     * Publishes each client's work to its own topic, {{workTopicTemplate}}: the tenant header is
+     * installed by the outbox before the command runs. Primary, so it wins over the default starter.
+     */
+    @Bean
+    @Primary
+    public QueueBasedProcessStarter perClientWorkerStarter() {
+        return new QueueBasedProcessStarter("{{workTopicTemplate}}");
+    }
+{{/topicPerClient}}
 
 }

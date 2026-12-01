@@ -20,11 +20,6 @@ import {{com}}.{{company}}.{{org}}.{{servicePackage}}.service.healthcheck.{{Serv
 import {{com}}.{{company}}.{{org}}.{{servicePackage}}.service.store.{{Service}}EntityStore;
 import {{com}}.{{company}}.{{org}}.{{servicePackage}}.service.impl.{{Service}}ServiceImpl;
 import {{chenilePackage}}.workflow.api.WorkflowRegistry;
-{{#security}}
-import {{chenilePackage}}.workflow.service.stmcmds.StmAuthoritiesBuilder;
-import java.util.function.Function;
-import {{chenilePackage}}.core.context.ChenileExchange;
-{{/security}}
 {{#activity}}
 import org.chenile.stm.State;
 import org.chenile.workflow.service.activities.ActivityChecker;
@@ -152,18 +147,14 @@ public class {{Service}}Configuration {
         return new STMTransitionActionResolver(PREFIX_FOR_RESOLVER,defaultSTMTransitionAction,true);
     }
 
+    // The body type selector is also the polymorph provider of processById: one variant per workflow event,
+    // with the payload type, description (meta-description) and authorities (acls) taken from the states XML.
+    // MCP tools, OpenAPI paths and per-event security all come from these variants.
     @Bean  StmBodyTypeSelector {{service}}BodyTypeSelector(
     @Qualifier("{{service}}ActionsInfoProvider") STMActionsInfoProvider {{serviceVar}}InfoProvider,
     @Qualifier("{{service}}TransitionActionResolver") STMTransitionActionResolver stmTransitionActionResolver) {
         return new StmBodyTypeSelector({{serviceVar}}InfoProvider,stmTransitionActionResolver);
     }
-
-{{#enableMCP}}
-    @Bean ProcessIdPolymorph {{service}}ProcessIdPolymorph(
-    @Qualifier("{{service}}BodyTypeSelector") StmBodyTypeSelector {{service}}BodyTypeSelector) {
-        return new ProcessIdPolymorph("{{service}}", {{service}}BodyTypeSelector);
-    }
-{{/enableMCP}}
 
 {{^activity}}
     @Bean  STMTransitionAction<{{Service}}> {{service}}BaseTransitionAction(
@@ -230,16 +221,6 @@ public class {{Service}}Configuration {
         return enablementStrategy;
     }
 {{/enablement}}
-
-{{#security}}
-
-    @Bean  Function<ChenileExchange, String[]> {{service}}EventAuthoritiesSupplier(
-        @Qualifier("{{service}}ActionsInfoProvider") STMActionsInfoProvider {{serviceVar}}InfoProvider)
-                    throws Exception{
-        StmAuthoritiesBuilder builder = new StmAuthoritiesBuilder({{serviceVar}}InfoProvider);
-        return builder.build();
-    }
-{{/security}}
 
 {{#genDefaultPostSaveHook}}
     {{#workflow}}

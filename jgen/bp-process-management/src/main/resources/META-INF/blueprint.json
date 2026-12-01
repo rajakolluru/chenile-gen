@@ -120,6 +120,14 @@
       "validation": "KAFKA_TOPIC"
     },
     {
+      "name": "topicPerClient",
+      "type": "BOOLEAN",
+      "description": "Name the work topic per client (<workTopic>-<tenant id>), so each client can have its own workers",
+      "defaultValue": "n",
+      "required": false,
+      "helpText": "The server publishes to <workTopic>-<x-chenile-tenant-id>; run one worker deployment per client with PROCESS_WORK_CLIENT=<tenant> ./run-workers.sh. Process definitions must not set config.queue."
+    },
+    {
       "name": "super_pom",
       "type": "SuperPOM",
       "description": "Optional parent POM for the generated project",

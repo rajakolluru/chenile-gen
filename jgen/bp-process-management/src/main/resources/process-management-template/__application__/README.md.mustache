@@ -31,6 +31,17 @@ Start Kafka first. Create topics `{{workTopics}}` and their `.DLT` dead-letter t
 using consumer group `{{application}}-workers` (override with
 `PROCESS_WORK_CONSUMER_GROUP`). Worker replicas share that group. Preserve
 `x-chenile-tenant-id` in messages and callbacks.
+{{#topicPerClient}}
+
+This deployment names its work topic per client: the server publishes each process's work to
+`{{workTopicTemplate}}`, filled with the process's tenant (for example `{{workTopic}}-acme`).
+Create one topic, and its `.DLT`, per client, and run one worker deployment per client, scaled to
+that client's load, so one client's large run never queues in front of another's:
+
+```sh
+PROCESS_WORK_CLIENT=acme ./run-workers.sh     # consumes {{workTopic}}-acme in group {{application}}-workers-acme
+```
+{{/topicPerClient}}
 
 The worker uses `process-delegate` and the service registry to discover
 `processService`; the server deployment URL is advertised to that registry.

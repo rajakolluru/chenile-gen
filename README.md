@@ -57,6 +57,10 @@ fine-grained token for `ajapros/homebrew-jgen-tap` with Contents read and write)
 `stm-cli`, which used to live here, is now its own repository (`ajapros/stm-cli`) with its own releases. It
 installs from the same tap: `brew install ajapros/jgen-tap/stm-cli`.
 
+The current `chenile-service`, `wfservice` and `wfcustom` blueprints require Chenile **2.1.37**
+for the new polymorphic contract APIs. Generation rejects older targets before writing files.
+The generator itself continues to build against published Chenile 2.1.36.
+
 ## Building from source: requirements
 You need a power shell in Windows or the MAC zsh / Linux bash to execute these scripts. We have tested these scripts across Linux and MAC and we have seen they work. 
 

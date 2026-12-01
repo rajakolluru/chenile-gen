@@ -125,6 +125,29 @@ class ProcessManagementBlueprintTest {
         assertEquals("{\"billing.process-work\"}", input.get("workTopicEvents"));
         assertEquals("billing.process-work", definitions(input).processes.processMap.get("One").config.get("queue"));
     }
+    @Test void topicPerClientNamesTheTopicFromTheTenant() throws Exception {
+        var input = input("""
+            {"processMap":{"One":{"leaf":true}}}
+            """);
+        input.put("topicPerClient", "y");
+        prepare(input);
+        assertEquals(true, input.get("topicPerClient"));
+        assertEquals("process-work-%{x-chenile-tenant-id}", input.get("workTopicTemplate"));
+        assertEquals("{\"process-work\"}", input.get("workTopicEvents"));
+        var plain = input("""
+            {"processMap":{"One":{"leaf":true}}}
+            """);
+        prepare(plain);
+        assertEquals(false, plain.get("topicPerClient"));
+    }
+    @Test void topicPerClientRejectsADefinitionWithItsOwnQueue() throws Exception {
+        var input = input("""
+            {"processMap":{"One":{"leaf":true,"config":{"queue":"billing.process-work"}}}}
+            """);
+        input.put("topicPerClient", true);
+        assertTrue(assertThrows(IllegalArgumentException.class, () -> prepare(input))
+            .getMessage().contains("remove config.queue from One"));
+    }
     @Test void rejectsDuplicateUnknownAndCyclicHierarchy() throws Exception {
         reject("""
             {"processMap":{"A":{"leaf":true},"A":{"leaf":true}}}

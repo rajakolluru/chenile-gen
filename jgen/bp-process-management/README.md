@@ -47,6 +47,7 @@ Existing inputs remain: `application`, `applicationVersion`, `destFolder`,
 | `registryDeploymentUrl` | `http://localhost:8002`; asked only for a separate registry |
 | `transport` | `kafka` |
 | `workTopic` | `process-work`; fills absent `config.queue` values |
+| `topicPerClient` | `n`; when `y`, the server publishes to `<workTopic>-<tenant id>` (a `@Primary` `QueueBasedProcessStarter` with the template `<workTopic>-%{x-chenile-tenant-id}`), `run-workers.sh` takes `PROCESS_WORK_CLIENT=<tenant>` to consume one client's topic in its own consumer group, and definitions must not set `config.queue` |
 
 All generated hosts have distinct deployment URLs. A colocated registry uses the
 server URL. Existing per-definition queue names are retained, and the worker

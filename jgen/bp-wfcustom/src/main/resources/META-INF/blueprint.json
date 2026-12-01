@@ -2,6 +2,7 @@
   "initHook": "org.chenile.jgen.blueprint.wfcustom.InitWfcustomBlueprint",
   "name": "wfcustom",
   "description": "Generates a New Custom Workflow",
+  "sinceVersion": "2.1.37",
   "templateFolder": "wfcustom-template",
   "inputFields": [
     {

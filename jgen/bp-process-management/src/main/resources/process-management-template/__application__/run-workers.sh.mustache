@@ -1,3 +1,11 @@
 #!/bin/sh
 set -eu
+{{#topicPerClient}}
+# One worker deployment per client: PROCESS_WORK_CLIENT=acme ./run-workers.sh consumes only
+# {{workTopic}}-acme, in its own consumer group. Without it, the worker consumes the shared topics.
+if [ -n "${PROCESS_WORK_CLIENT:-}" ]; then
+  export SPRING_APPLICATION_JSON="{\"chenile.kafka.consumer.topic-bindings\":{\"{{workTopic}}-${PROCESS_WORK_CLIENT}\":\"{{workTopic}}\"}}"
+  export PROCESS_WORK_CONSUMER_GROUP="${PROCESS_WORK_CONSUMER_GROUP:-{{application}}-workers-${PROCESS_WORK_CLIENT}}"
+fi
+{{/topicPerClient}}
 java -jar {{workerMonolith}}/{{workerMonolith}}-package/target/{{workerMonolith}}-package-{{applicationVersion}}.jar

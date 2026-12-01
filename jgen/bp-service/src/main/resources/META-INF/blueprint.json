@@ -2,6 +2,7 @@
   "initHook": "org.chenile.jgen.blueprint.service.InitServiceBlueprint",
   "name": "chenile-service",
   "description": "Generates a Chenile Service",
+  "sinceVersion": "2.1.37",
   "templateFolder": "service-template",
   "inputFields": [
     {
