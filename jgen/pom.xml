@@ -5,7 +5,7 @@
 	<parent>
 		<artifactId>chenile-parent</artifactId>
 		<groupId>org.chenile</groupId>
-		<version>2.1.36</version>
+		<version>2.1.37</version>
 	</parent>
 	<!-- JGen is versioned and released on its own cadence, independently of Chenile. It is built only against
 	     released Chenile versions (the parent above); generated projects target config.json's chenileVersion. -->
@@ -36,7 +36,7 @@
 	<name>Java based Code Generator</name>
 	<properties>
 		<!-- JGen's own version. Override with -Drevision=<version> when releasing. -->
-		<revision>2.5.2</revision>
+		<revision>2.5.3</revision>
 		<jgen.version>${revision}</jgen.version>
 		<!-- polyglot and js-community must share a version -->
 		<graalvm.version>25.0.4</graalvm.version>
