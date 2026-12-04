@@ -577,6 +577,22 @@ The generated files come from the templates under:
 
 `bp-jgen-blueprint/src/main/resources/blueprint-template`
 
+#### Sample extensions
+
+Three inputs add a working sample of each [extension point](https://jgen.chenile.org/extensions/) to the new
+blueprint, with its `META-INF/services` file, a `requires` entry in `blueprint.json`, a template that uses it and a
+test in the generated `<BlueprintName>BlueprintTest`:
+
+| Input | Class | What it does |
+|---|---|---|
+| `pathTag` | `<BlueprintName>KebabTag` (tag `<name>-kebab`, order 250) | `++key++` in a file or folder name becomes the kebab-case input value |
+| `languagePack` | `<BlueprintName>Pack` (pack `<name>`) | rule `<NAME>_LABEL` (used by a `label` input) and helper `<name>Label` |
+| `templateEngine` | `<BlueprintName>TemplateEngine` (engine `<name>-subst`) | renders `*.<name>` files, replacing `${key}` and `${key\|helper}` |
+
+Names come from the blueprint name, because extension, rule and helper names are global. `InitJGenBlueprint`
+derives them. Extensions are discovered only from jars in a blueprints folder (`~/.jgen/blueprints`,
+`JGEN_BLUEPRINTS`), not from blueprints fetched with `jgen -g github:…`.
+
 ### Step 1: Generate the Skeleton
 
 Build the repository first:

@@ -2,12 +2,15 @@ package org.chenile.jgen.blueprint.jgenbp;
 
 import org.chenile.jgen.blueprints.BlueprintConfig;
 import org.chenile.jgen.blueprints.InitHook;
+import org.chenile.jgen.ext.Extensions;
 import org.chenile.jgen.util.CapUtils;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -35,6 +38,7 @@ public class InitJGenBlueprint implements InitHook {
             map.put("initGit", Boolean.TRUE.equals(map.get("standaloneRepo")));
             // A standalone blueprint compiles against the JGen that generated it (org.chenile.jgen:jgen-base).
             map.putIfAbsent("jgenVersion", org.chenile.jgen.util.JgenVersion.current());
+            addExtensionNames(map, blueprintName);
         };
         blueprintConfig.postProcessHook = (Map<String,Object> map) -> {
             Path project = projectFolder(map);
@@ -58,6 +62,31 @@ public class InitJGenBlueprint implements InitHook {
             System.out.println("Release it (after pushing): " + g + " tag " + version + " && " + g + " push origin " + version
                     + "\nThen anyone can use it with: jgen -g github:" + repo);
         };
+    }
+
+    /**
+     * Names for the sample extensions. Extension names are unique across all kinds, and rule and helper names across
+     * all packs, so each is derived from the blueprint name: for "demo", path tag demo-kebab, language pack demo
+     * (rule DEMO_LABEL, helper demoLabel) and template engine demo-subst for ".demo" files.
+     */
+    static void addExtensionNames(Map<String, Object> map, String blueprintName) {
+        boolean pathTag = Boolean.TRUE.equals(map.get("pathTag"));
+        boolean languagePack = Boolean.TRUE.equals(map.get("languagePack"));
+        boolean templateEngine = Boolean.TRUE.equals(map.get("templateEngine"));
+        map.put("tagName", blueprintName.toLowerCase() + "-kebab");
+        map.put("packName", blueprintName.toLowerCase());
+        map.put("ruleName", Extensions.helpers().get("upperSnakeCase").apply(blueprintName) + "_LABEL");
+        map.put("helperName", blueprintName + "Label");
+        map.put("engineName", blueprintName.toLowerCase() + "-subst");
+        map.put("engineExt", blueprintName.toLowerCase());
+
+        List<String> required = new ArrayList<>();
+        if (pathTag) required.add((String) map.get("tagName"));
+        if (languagePack) required.add((String) map.get("packName"));
+        if (templateEngine) required.add((String) map.get("engineName"));
+        map.put("anyExtension", !required.isEmpty());
+        map.put("requiresJson", String.join(", ", required.stream().map(name -> "\"" + name + "\"").toList()));
+        if (!required.isEmpty()) map.put("firstExtension", required.get(0));
     }
 
     static Path projectFolder(Map<String, Object> map) {

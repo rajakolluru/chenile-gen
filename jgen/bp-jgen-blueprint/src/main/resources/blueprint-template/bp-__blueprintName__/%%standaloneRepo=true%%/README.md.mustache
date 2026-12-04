@@ -38,6 +38,31 @@ mvn package     # builds target/bp-{{blueprintName}}-<version>.jar
 - Add Java only for what templates cannot express, in the init hook
   ([write your own blueprint](https://jgen.chenile.org/authoring/)).
 - Keep `jgen-base` at `provided` scope; shade any other library your hooks need.
+{{#anyExtension}}
+
+## Extensions in this jar
+
+The blueprint ships JGen extensions and declares them in `blueprint.json` (`"requires"`):
+
+{{#pathTag}}
+- **Path tag `{{tagName}}`** (`{{BlueprintName}}KebabTag`): `++key++` in a file or folder name becomes the
+  kebab-case form of the input; see `++projectName++.md` in the template folder.
+{{/pathTag}}
+{{#languagePack}}
+- **Language pack `{{packName}}`** (`{{BlueprintName}}Pack`): the `{{ruleName}}` validation rule, used by the
+  `label` input, and the `{{helperName}}` template helper, used in the starter README.
+{{/languagePack}}
+{{#templateEngine}}
+- **Template engine `{{engineName}}`** (`{{BlueprintName}}TemplateEngine`): renders `*.{{engineExt}}` files, with
+  `${key}` and `${key|helper}`; see `NOTES.md.{{engineExt}}` in the template folder.
+{{/templateEngine}}
+
+Each is listed in a file under `src/main/resources/META-INF/services/`. JGen loads extensions from the jars in its
+blueprints folders when it starts, so install this jar there (`~/.jgen/blueprints`, or a folder in
+`JGEN_BLUEPRINTS`). A blueprint fetched with `jgen -g github:…` is loaded in isolation and cannot contribute
+extensions: JGen then reports the requirement as missing. See
+[extending JGen](https://jgen.chenile.org/extensions/).
+{{/anyExtension}}
 
 ## Release it
 

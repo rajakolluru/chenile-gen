@@ -58,6 +58,27 @@
       "validation": "GITHUB_REPOSITORY"
     },
     {
+      "name": "pathTag",
+      "type": "BOOLEAN",
+      "description": "Include a sample path tag extension",
+      "defaultValue": "n",
+      "helpText": "y: a PathTag class (++key++ in a name becomes the kebab-case input), its services file, a template that uses it and a test."
+    },
+    {
+      "name": "languagePack",
+      "type": "BOOLEAN",
+      "description": "Include a sample language pack extension",
+      "defaultValue": "n",
+      "helpText": "y: a LanguagePack class with a validation rule and a template helper, an input that uses the rule, a template that uses the helper and a test."
+    },
+    {
+      "name": "templateEngine",
+      "type": "BOOLEAN",
+      "description": "Include a sample template engine extension",
+      "defaultValue": "n",
+      "helpText": "y: a TemplateEngine class for files ending in .<blueprintName> that replaces key and key|helper placeholders, a template it renders and a test."
+    },
+    {
       "name": "security",
       "type": "BOOLEAN",
       "description": "Enable Security",
