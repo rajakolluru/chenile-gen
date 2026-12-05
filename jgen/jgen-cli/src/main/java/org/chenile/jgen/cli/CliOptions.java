@@ -34,7 +34,7 @@ public class CliOptions {
             description = "Prints the completion script for bash, zsh or fish, e.g. source <(jgen --completion bash)")
     public String completionShell;
     @CommandLine.Option(names = {"--search"}, arity = "0..1", fallbackValue = "", paramLabel = "TEXT",
-            description = "Searches the blueprint catalogs by name, description or tag; lists everything without TEXT")
+            description = "Searches installed blueprints (name, description, category) and the catalogs (name, description, tag); lists everything without TEXT")
     public String searchText;
     @CommandLine.Option(names = {"--extensions"},
             description = "Lists the installed extensions: template engines, language packs (with their validation rules and helpers) and path tags")

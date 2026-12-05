@@ -333,6 +333,7 @@ to *~/.jgen/blueprints*, so Tab does not start Java each time.
 
 **JGEN_HOME_DIR**
 :   Use this folder instead of *~/.jgen* for configurations, settings, the lock file and the cache. Useful in CI.
+    The system property **jgen.home.dir** (for example **JAVA_OPTS=-Djgen.home.dir=**...) takes precedence.
 
 **GITHUB_TOKEN**, **GH_TOKEN**
 :   A GitHub token, used to raise the API rate limit when fetching blueprints.

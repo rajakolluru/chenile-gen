@@ -76,7 +76,10 @@ This builds the modules and prepares the CLI wrapper script under `jgen-cli/bin/
 
 ## CLI Overview
 
-The CLI entrypoint is `jgen`. The main implementation is in `jgen-cli/src/main/java/org/chenile/jgen/cli/GenMain.java`.
+The CLI entrypoint is `jgen`. `GenMain` is only the Picocli entry point: it parses the `CliOptions` mixin and runs
+an OWIZ flow, `jgen-cli/src/main/resources/org/chenile/jgen/cli/cli-processors.xml`. A router picks one mode chain
+from the options, and each chain is made of small commands in `org.chenile.jgen.cli.chain` that share a
+per-invocation `CliContext`. See [CLI orchestration](docs/cli-orchestration.md).
 
 It supports three main workflows:
 
@@ -468,7 +471,7 @@ installed. See https://jgen.chenile.org/extensions/.
 
 The execution path in code is:
 
-1. `GenMain` prepares the `Map<String,Object>` input map
+1. the CLI flow (`cli-processors.xml`; the `generate` chain's `CollectInputs`) prepares the `Map<String,Object>` input map
 2. `BlueprintExecutor` wraps that map in a `TemplateContext`
 3. the orchestration engine runs the processors listed in `processors.xml`
 4. each processor mutates the output tree or the context
