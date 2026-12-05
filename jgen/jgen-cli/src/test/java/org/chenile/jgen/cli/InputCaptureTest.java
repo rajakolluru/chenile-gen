@@ -1,5 +1,8 @@
 package org.chenile.jgen.cli;
 
+import org.chenile.jgen.cli.chain.EmitSampleInputs;
+import org.chenile.jgen.cli.chain.CollectInputs;
+
 import org.junit.jupiter.api.Test;
 import org.chenile.jgen.blueprints.model.FieldType;
 import org.chenile.jgen.blueprints.model.InputField;
@@ -25,7 +28,7 @@ class InputCaptureTest {
         field.description = "Destination Folder";
         field.defaultValue = "${defaultDestFolder}";
 
-        assertEquals("./output", GenMain.resolveDefaultValue(field, configMap));
+        assertEquals("./output", new EmitSampleInputs().resolveDefaultValue(field, configMap));
     }
 
     @Test
@@ -35,8 +38,8 @@ class InputCaptureTest {
         field.type = FieldType.BOOLEAN;
         field.description = "Enable Security";
 
-        assertEquals(Boolean.TRUE, GenMain.normalizeFieldValue(field, "y"));
-        assertEquals(Boolean.FALSE, GenMain.normalizeFieldValue(field, "n"));
+        assertEquals(Boolean.TRUE, new CollectInputs().normalizeFieldValue(field, "y"));
+        assertEquals(Boolean.FALSE, new CollectInputs().normalizeFieldValue(field, "n"));
     }
 
     @Test

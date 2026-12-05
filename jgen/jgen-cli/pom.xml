@@ -82,6 +82,15 @@
     </build>
     <dependencies>
         <dependency>
+            <groupId>org.chenile</groupId>
+            <artifactId>owiz</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.cucumber</groupId>
+            <artifactId>cucumber-java</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>org.chenile.jgen</groupId>
             <artifactId>bp-process-management</artifactId>
         </dependency>

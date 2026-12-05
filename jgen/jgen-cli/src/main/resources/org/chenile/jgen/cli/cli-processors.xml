@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- CLI concerns live here; ExecuteBlueprint delegates to the existing template processors flow. -->
+<flows>
+    <flow id="cli" defaultFlow="true">
+        <cli-mode-router first="true">
+            <print-completion route="completion"/>
+            <search-blueprints route="search"/>
+            <list-extensions route="extensions"/>
+            <list-blueprints route="listing"/>
+            <cli-chain route="fetch">
+                <fetch-blueprint/>
+                <describe-blueprint/>
+            </cli-chain>
+            <cli-chain route="regenerate">
+                <load-optional-config/>
+                <regenerate-project/>
+                <report-changes/>
+            </cli-chain>
+            <cli-chain route="sample">
+                <validate-sample-options/>
+                <emit-config/>
+                <load-config/>
+                <resolve-blueprint/>
+                <emit-sample-inputs/>
+            </cli-chain>
+            <emit-config route="config"/>
+            <cli-chain route="generate">
+                <choose-optional-config/>
+                <load-config/>
+                <select-blueprint/>
+                <validate-supplied-inputs/>
+                <collect-inputs/>
+                <execute-blueprint/>
+                <report-generation/>
+            </cli-chain>
+        </cli-mode-router>
+    </flow>
+</flows>

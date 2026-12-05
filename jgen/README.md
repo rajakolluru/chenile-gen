@@ -847,7 +847,7 @@ The fastest way to debug a blueprint is usually:
 The most important thing to understand when working on this repository is that the Java code is only half of the system.
 
 - `jgen-base` defines the generation framework
-- `jgen-cli` handles user interaction and input files
+- `jgen-cli` handles user interaction and input files through an [OWIZ CLI flow](docs/cli-orchestration.md)
 - the blueprint modules define the actual generated output
 
 In practice, many user-visible changes come from editing template resources rather than changing Java classes. If a generated file is wrong, the first place to look is usually the blueprint template tree that produced it.
