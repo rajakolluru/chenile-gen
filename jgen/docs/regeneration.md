@@ -36,7 +36,7 @@ project. To switch recording off, run JGen with `-Djgen.record=false`.
 ```bash
 jgen -r ./output/orders                       # regenerates into ./output/orders.regenerated
 jgen -r ./output/orders --into /tmp/orders-v2 # or somewhere else
-jgen -r ./output/orders -c config/new.json    # with a different config instead of the recorded one
+jgen -r ./output/orders -c new                # with ~/.jgen/configs/new.json instead of the recorded config
 ```
 
 JGen reads the record, finds the blueprint by name on the current classpath, validates the recorded inputs

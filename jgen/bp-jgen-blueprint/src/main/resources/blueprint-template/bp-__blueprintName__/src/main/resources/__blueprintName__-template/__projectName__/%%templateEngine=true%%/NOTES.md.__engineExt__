@@ -1,5 +1,0 @@
-# Notes for ${projectName}
-
-This file was rendered by the template engine that ships in the blueprint's jar, picked by its file extension.
-`${projectName|kebabCase}` is the projectName input passed through the kebabCase helper. An input that is not
-supplied renders as nothing.

@@ -23,7 +23,8 @@ class BlueprintValidationIntegrationTest {
             Map.entry("wfservice", "service"), Map.entry("wfcustom", "service"),
             Map.entry("chenile-interceptor", "interceptorName"), Map.entry("mybatisQuery", "namespace"),
             Map.entry("batch", "batch"), Map.entry("it", "app"),
-            Map.entry("jgen-blueprint", "blueprintName"), Map.entry("minimonolith", "monolith"),
+            Map.entry("jgen-blueprint", "blueprintName"), Map.entry("jgen-extension", "extensionName"),
+            Map.entry("minimonolith", "monolith"),
             Map.entry("chenile-ecosystem", "ecosystem"), Map.entry("chenile-process-management", "application"));
 
     private Config compatibleConfig() {
@@ -82,7 +83,7 @@ class BlueprintValidationIntegrationTest {
         for (var entry : PROJECT_FIELDS.entrySet()) {
             var input = input(entry.getValue());
             String prefix = switch (entry.getKey()) {
-                case "it" -> "bdd-it-"; case "jgen-blueprint" -> "bp-"; default -> "";
+                case "it" -> "bdd-it-"; case "jgen-blueprint" -> "bp-"; case "jgen-extension" -> "jgen-ext-"; default -> "";
             };
             Path output = Files.createDirectories(Path.of(input.get("destFolder").toString()).resolve(prefix + "example"));
             var error = assertThrows(IllegalArgumentException.class,

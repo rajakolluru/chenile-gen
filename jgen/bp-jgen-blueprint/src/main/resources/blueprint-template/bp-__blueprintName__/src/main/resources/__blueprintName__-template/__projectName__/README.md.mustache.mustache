@@ -9,15 +9,5 @@ blueprint. Edit the template tree to change what the blueprint generates:
 - `__projectName__` in a file or folder name becomes the projectName input;
 - files ending in `.mustache` are rendered with the inputs, e.g. {{projectName}};
 - a folder named `%%includeExtras=true%%` is kept only when includeExtras is y.
-<%#languagePack%>
-- the <%packName%> language pack checked the label input ({{label}}) with its <%ruleName%> rule, and its
-  <%helperName%> helper turns the project name into a label: {{#<%helperName%>}}{{projectName}}{{/<%helperName%>}}.
-<%/languagePack%>
-<%#pathTag%>
-- the <%tagName%> path tag turned `++projectName++.md` into a file named after the kebab-case project name.
-<%/pathTag%>
-<%#templateEngine%>
-- the <%engineName%> template engine rendered `NOTES.md.<%engineExt%>` into `NOTES.md`.
-<%/templateEngine%>
 
 See https://jgen.chenile.org/template-conventions/

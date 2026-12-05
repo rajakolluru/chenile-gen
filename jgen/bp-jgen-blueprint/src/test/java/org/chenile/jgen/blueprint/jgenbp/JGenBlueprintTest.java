@@ -31,12 +31,40 @@ class JGenBlueprintTest {
         return output.resolve("bp-" + inputs.get("blueprintName"));
     }
 
-    @Test void moduleForTheChenileGenBuildByDefault() throws Exception {
+    @Test void selfContainedProjectByDefaultWithGroupAndPackageFromTheConfiguration() throws Exception {
         Path project = generate(Map.of("blueprintName", "demo"));
         String pom = Files.readString(project.resolve("pom.xml"));
-        assertTrue(pom.contains("<artifactId>jgen</artifactId>"), "parent is the jgen build");
+        assertTrue(pom.contains("<groupId>com.mycompany.myorg</groupId>"), "groupId is com.company.org");
+        assertTrue(pom.contains("<revision>0.1.0</revision>"));
+        assertTrue(pom.contains("<artifactId>jgen-base</artifactId>"));
+        assertTrue(pom.contains("<scope>provided</scope>"));
+        assertFalse(pom.contains("<artifactId>jgen</artifactId>"), "no jgen parent");
+        assertFalse(pom.contains("relativePath"), "nothing assumes where the project lives");
+        String hook = Files.readString(project.resolve("src/main/java/com/mycompany/myorg/demo/InitDemoBlueprint.java"));
+        assertTrue(hook.startsWith("package com.mycompany.myorg.demo;"), hook);
+        assertTrue(Files.readString(project.resolve("src/main/resources/META-INF/blueprint.json"))
+                .contains("\"com.mycompany.myorg.demo.InitDemoBlueprint\""));
         assertFalse(Files.exists(project.resolve(".gitignore")));
         assertFalse(Files.exists(project.resolve(".github")));
+        assertFalse(Files.exists(project.resolve(".git")));
+        assertFalse(Files.exists(project.resolve("src/main/java/org")), "no hard-coded org.chenile package");
+        assertStarterBlueprint(project);
+    }
+
+    @Test void groupIdCanBeOverridden() throws Exception {
+        Path project = generate(Map.of("blueprintName", "demo", "groupId", "io.acme.tools"));
+        assertTrue(Files.readString(project.resolve("pom.xml")).contains("<groupId>io.acme.tools</groupId>"));
+    }
+
+    @Test void moduleOfTheJgenBuildWhenAsked() throws Exception {
+        Path project = generate(Map.of("blueprintName", "demo", "buildInJgen", "y", "standaloneRepo", "y"));
+        String pom = Files.readString(project.resolve("pom.xml"));
+        assertTrue(pom.contains("<artifactId>jgen</artifactId>"), "parent is the jgen build");
+        assertTrue(pom.contains("<version>${revision}</version>"));
+        assertTrue(pom.contains("<relativePath>../pom.xml</relativePath>"));
+        assertFalse(pom.contains("<groupId>com.mycompany.myorg</groupId>"), "groupId comes from the jgen parent");
+        assertTrue(Files.isRegularFile(project.resolve("src/main/java/com/mycompany/myorg/demo/InitDemoBlueprint.java")));
+        assertFalse(Files.exists(project.resolve(".github")), "a module is never a repository of its own");
         assertFalse(Files.exists(project.resolve(".git")));
         assertStarterBlueprint(project);
     }
@@ -65,71 +93,13 @@ class JGenBlueprintTest {
         }
     }
 
-    @Test void noExtensionsUnlessAskedFor() throws Exception {
+    @Test void aBlueprintShipsNoExtensions() throws Exception {
         Path project = generate(Map.of("blueprintName", "demo"));
-        Path code = project.resolve("src/main/java/org/chenile/jgen/blueprint/demo");
-        assertFalse(Files.exists(code.resolve("DemoKebabTag.java")));
-        assertFalse(Files.exists(code.resolve("DemoPack.java")));
-        assertFalse(Files.exists(code.resolve("DemoTemplateEngine.java")));
-        assertFalse(Files.exists(project.resolve("src/main/resources/META-INF/services")));
+        assertFalse(Files.exists(project.resolve("src/main/resources/META-INF/services")),
+                "extensions come from jgen-extension");
         String descriptor = Files.readString(project.resolve("src/main/resources/META-INF/blueprint.json"));
         assertFalse(descriptor.contains("requires"), descriptor);
-        new ObjectMapper().readTree(descriptor);                       // still valid JSON
-    }
-
-    @Test void generatesTheThreeSampleExtensionsWithTemplatesThatUseThem() throws Exception {
-        Path project = generate(Map.of("blueprintName", "demo", "standaloneRepo", "y", "groupId", "com.acme",
-                "pathTag", "y", "languagePack", "y", "templateEngine", "y"));
-        Path code = project.resolve("src/main/java/org/chenile/jgen/blueprint/demo");
-        Path services = project.resolve("src/main/resources/META-INF/services");
-        Path template = project.resolve("src/main/resources/demo-template/__projectName__");
-
-        String tag = Files.readString(code.resolve("DemoKebabTag.java"));
-        assertTrue(tag.contains("class DemoKebabTag implements PathTag"));
-        assertTrue(tag.contains("return \"demo-kebab\";"));
-        String pack = Files.readString(code.resolve("DemoPack.java"));
-        assertTrue(pack.contains("ValidationRule.of(\"DEMO_LABEL\""));
-        assertTrue(pack.contains("Map.of(\"demoLabel\""));
-        String engine = Files.readString(code.resolve("DemoTemplateEngine.java"));
-        assertTrue(engine.contains("return \".demo\";"));
-        assertTrue(engine.contains("return \"demo-subst\";"));
-
-        assertEquals("org.chenile.jgen.blueprint.demo.DemoKebabTag",
-                Files.readString(services.resolve("org.chenile.jgen.template.tags.PathTag")).trim());
-        assertEquals("org.chenile.jgen.blueprint.demo.DemoPack",
-                Files.readString(services.resolve("org.chenile.jgen.ext.LanguagePack")).trim());
-        assertEquals("org.chenile.jgen.blueprint.demo.DemoTemplateEngine",
-                Files.readString(services.resolve("org.chenile.jgen.ext.TemplateEngine")).trim());
-        assertTrue(Files.isRegularFile(project.resolve("src/main/resources/META-INF/blueprint.json")),
-                "the services folders merge into the existing META-INF");
-
-        assertTrue(Files.isRegularFile(template.resolve("++projectName++.md")), "left for the generated blueprint's tag");
-        assertTrue(Files.readString(template.resolve("NOTES.md.demo")).contains("${projectName|kebabCase}"),
-                "left for the generated blueprint's engine");
-
-        var descriptor = new ObjectMapper().readTree(project.resolve("src/main/resources/META-INF/blueprint.json").toFile());
-        assertEquals("[\"demo-kebab\",\"demo\",\"demo-subst\"]", descriptor.get("requires").toString());
-        boolean labelUsesTheRule = false;
-        for (var field : descriptor.get("inputFields"))
-            if ("label".equals(field.path("name").asText()) && "DEMO_LABEL".equals(field.path("validation").asText()))
-                labelUsesTheRule = true;
-        assertTrue(labelUsesTheRule, "an input checked by the pack's rule");
-
-        String readme = Files.readString(template.resolve("README.md.mustache"));
-        assertTrue(readme.contains("{{#demoLabel}}{{projectName}}{{/demoLabel}}"), readme);
-        assertTrue(Files.readString(project.resolve("README.md")).contains("## Extensions in this jar"));
-        assertTrue(Files.readString(project.resolve("pom.xml")).contains("addDefaultImplementationEntries"));
-        String test = Files.readString(project.resolve("src/test/java/org/chenile/jgen/blueprint/demo/DemoBlueprintTest.java"));
-        assertTrue(test.contains("thePathTagNamesAFileAfterAnInput"));
-        assertTrue(test.contains("theLanguagePackValidatesAndHelps"));
-        assertTrue(test.contains("theTemplateEngineRendersItsFiles"));
-    }
-
-    @Test void onlyTheChosenExtensionIsRequired() throws Exception {
-        Path project = generate(Map.of("blueprintName", "demo", "templateEngine", "y"));
-        var descriptor = new ObjectMapper().readTree(project.resolve("src/main/resources/META-INF/blueprint.json").toFile());
-        assertEquals("[\"demo-subst\"]", descriptor.get("requires").toString());
-        assertFalse(Files.exists(project.resolve("src/main/java/org/chenile/jgen/blueprint/demo/DemoPack.java")));
+        new ObjectMapper().readTree(descriptor);                       // valid JSON
     }
 
     @Test void rejectsAMalformedRepositoryName() {
@@ -142,7 +112,7 @@ class JGenBlueprintTest {
         assertTrue(Files.readString(template.resolve("README.md.mustache")).contains("{{ProjectName}}"),
                 "the starter template keeps its own Mustache tags");
         assertTrue(Files.isRegularFile(template.resolve("%%includeExtras=true%%/EXTRAS.md.mustache")));
-        assertTrue(Files.isRegularFile(project.resolve("src/test/java/org/chenile/jgen/blueprint/demo/DemoBlueprintTest.java")));
+        assertTrue(Files.isRegularFile(project.resolve("src/test/java/com/mycompany/myorg/demo/DemoBlueprintTest.java")));
         assertTrue(Files.readString(project.resolve("src/main/resources/META-INF/blueprint.json"))
                 .contains("\"templateFolder\": \"demo-template\""));
     }

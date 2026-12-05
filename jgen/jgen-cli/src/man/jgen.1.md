@@ -12,17 +12,19 @@ jgen - generate projects from blueprints
 
 # SYNOPSIS
 
-**jgen** \[**-c** *config*\]
+**jgen** \[**-c** *name*\]
 
-**jgen** **-f** *input.json* \[**-c** *config*\] \[**\--trust**\] \[**\--offline**\]
+**jgen** **-f** *input.json* \[**-c** *name*\] \[**\--trust**\] \[**\--offline**\]
 
-**jgen** **-g** *blueprint* \[**-o** *file* | **-e** *folder*\] \[**-c** *config*\] \[**\--trust**\] \[**\--offline**\]
+**jgen** **-g** *blueprint* **-o** *folder* \[**-e** *name*\] \[**-c** *name*\] \[**\--trust**\] \[**\--offline**\]
 
-**jgen** **-e** *config-file*
+**jgen** **-e** *name*
 
-**jgen** **-r** *project* \[**\--into** *folder*\] \[**\--blueprint** *blueprint*\] \[**-c** *config*\] \[**\--trust**\] \[**\--offline**\]
+**jgen** **-r** *project* \[**\--into** *folder*\] \[**\--blueprint** *blueprint*\] \[**-c** *name*\] \[**\--trust**\] \[**\--offline**\]
 
 **jgen** **\--fetch** *reference* \[**\--trust**\] \[**\--offline**\]
+
+**jgen** **-l**
 
 **jgen** **\--search** \[*text*\] \[**\--offline**\]
 
@@ -65,23 +67,26 @@ regenerate the project with a newer blueprint and report what changed.
 
 # MODES
 
-jgen does one thing per run. When several mode options are given, the first of **\--fetch**, **-r**, **-g** and
-**-e** wins. With none of them, jgen generates a project.
+jgen does one thing per run, with one exception: **-e** can be combined with **-g**. jgen then writes the
+configuration first and builds the sample from it. Otherwise, when several mode options are given, the first of
+**\--fetch**, **-r**, **-g** and **-e** wins. With none of them, jgen generates a project.
 
 **Interactive generation** (no mode option)
-:   If a *config* folder exists in the current directory, jgen offers its files as alternatives to the default
-    configuration. It then lists the installed blueprints, asks you to choose one, and prompts for each input.
+:   Unless **-c** is given, jgen offers the configurations in *~/.jgen/configs/* (see **CONFIGURATION**), with
+    the default first, when there is more than one to choose from. It then lists the installed blueprints, asks you to choose one, and prompts for each input.
     Each prompt shows the input's validation rule and default value. Press Enter to accept the default.
 
 **Generation from a file** (**-f**)
 :   Reads all inputs from a JSON file and asks nothing. The whole file is validated first, and every error is
     listed. Keys that the blueprint does not declare are reported as warnings and ignored.
 
-**Sample input** (**-g**)
+**Sample input** (**-g**, with **-o**)
 :   Writes a JSON input file for a blueprint, filled with its default values, ready to edit and pass to **-f**.
+    It goes into the folder given with **-o**, together with any companion sample files.
 
-**Configuration** (**-e** without **-g**)
-:   Writes a copy of the default configuration to edit and pass to **-c**.
+**Configuration** (**-e**)
+:   Writes a copy of the default configuration to edit and pass to **-c**. With **-g**, the configuration is
+    written first and the sample is built from it.
 
 **Regeneration** (**-r**)
 :   Regenerates a project with the current blueprint, into a separate folder, and classifies every file. The
@@ -92,11 +97,11 @@ jgen does one thing per run. When several mode options are given, the first of *
 
 # OPTIONS
 
-**-c**, **\--config** *file*
-:   Use this JGen configuration instead of the bundled default. The configuration sets the Java package segments
-    (*com*, *company*, *org*), the Chenile version used in generated projects, and defaults such as the
-    destination folder. A missing file is an error. With **-r**, use this configuration instead of the one
-    recorded in the project.
+**-c**, **\--config** *name*
+:   Use the configuration *~/.jgen/configs/name.json* (*.json* is optional), or the file at an absolute path.
+    Relative paths are refused. Without **-c**, jgen uses *~/.jgen/configs/default.json* if it exists, and the
+    bundled configuration otherwise (see **CONFIGURATION**). A missing file is an error. With **-r**, use this
+    configuration instead of the one recorded in the project; without **-c**, **-r** uses the recorded one.
 
 **-f**, **\--input-file** *file*
 :   Generate from the inputs in *file*, a JSON object. Its **blueprint** key names the blueprint (an installed
@@ -105,19 +110,21 @@ jgen does one thing per run. When several mode options are given, the first of *
 
 **-g**, **\--generate-blueprint-file** *blueprint*
 :   Emit a sample input file for *blueprint*, an installed name or a **github:** reference. The sample keeps the
-    reference in its **blueprint** key, so **-f** later resolves the same blueprint. Without **-o** or **-e**, the
-    sample is printed on standard output.
+    reference in its **blueprint** key, so **-f** later resolves the same blueprint. **-o** is required.
 
-**-o**, **\--output-file** *file*
-:   With **-g**: write the sample to *file*. It cannot be combined with **-e** *folder*.
+**-o**, **\--output-folder** *folder*
+:   Required with **-g**. jgen writes *input-file.json* into *folder*, creating it if needed, together with any
+    companion sample files the blueprint provides (for example a workflow XML or a process definition), named
+    *input-file-field.ext*. It refuses to overwrite an existing *input-file.json* or companion file, and fails if
+    *folder* is an existing file.
 
-**-e**, **\--emit-config** \[*name*\]
-:   Without **-g**: write the default configuration to *config/name.json*. The *config/* folder is created if
-    needed, and *.json* is added if missing.
+**-e**, **\--emit-config** *name*
+:   Write a copy of the bundled configuration to *~/.jgen/configs/name.json* (*.json* is optional), or to an
+    absolute path. Relative paths are refused, and an existing file is never overwritten. **-e default** creates
+    the configuration used by every run without **-c**.
 
-    With **-g**: *name* is a folder. jgen writes *input-file.json* there, together with any companion sample files
-    the blueprint provides (for example a workflow XML or a process definition). It refuses to overwrite existing
-    companion files.
+    With **-g**: the configuration is written first, and the sample's default values come from it unless **-c**
+    names another configuration. Edit both, then generate with **jgen -c** *name* **-f** *folder/input-file.json*.
 
 **-r**, **\--regenerate** *project*
 :   Regenerate *project*, a folder that contains *.jgen/generation.json*. jgen finds the blueprint by its recorded
@@ -148,9 +155,17 @@ jgen does one thing per run. When several mode options are given, the first of *
 :   Fetch the blueprint at *reference*, verify it and cache it. jgen prints its name, description, exact source and
     SHA-256, and the **-g** command to use it.
 
+**-l**, **\--list**
+:   List the blueprints jgen can use without contacting GitHub: the installed ones, then entries from cached
+    catalogs, then cached **github:** releases, each with its description. Use **\--search** to search the installed
+    blueprints and the catalogs online.
+
 **\--search** \[*text*\]
-:   Search the blueprint catalogs (see **CATALOGS**) for entries whose name, description or tags contain *text*;
-    without *text*, list every entry. Each result shows *catalog*/*name*, its description, source and tags.
+:   Search the installed blueprints, by name, description and category, and then the blueprint catalogs (see
+    **CATALOGS**), by name, description and tags, for *text* (ignoring case). Without *text*, list everything.
+    Installed results show as **installed/***name* with their description and category; catalog results as
+    *catalog*/*name* with their description, source and tags. jgen says so when no catalog could be read, or when
+    the catalogs list no blueprints yet.
 
 **\--extensions**
 :   List the installed extensions: template engines with the file extension each renders, language packs with
@@ -174,6 +189,21 @@ jgen does one thing per run. When several mode options are given, the first of *
 **-V**, **\--version**
 :   Print jgen's version, the Chenile version generated projects target by default, and the Chenile version jgen
     was built with (see **VERSIONS**), then exit.
+
+# CONFIGURATION
+
+A configuration is a JSON file that sets the Java package segments (*com*, *company*, *org*), the Chenile
+version generated projects target (*chenileVersion*), the remote style for generated Git repositories
+(*gitRemoteProtocol*), and the values blueprint defaults refer to, such as *defaultDestFolder*. Blueprint
+inputs refer to them as *\${name}*.
+
+Configurations live in one place, *~/.jgen/configs/* (under **JGEN_HOME_DIR** if set), so they can be used from
+any folder. **-c** and **-e** take a name, which means *~/.jgen/configs/name.json*, or an absolute path for a
+configuration kept elsewhere, such as in a project's repository. Relative paths are refused.
+
+**default** is special. When *~/.jgen/configs/default.json* exists, every run without **-c** uses it; otherwise
+jgen uses the configuration bundled with it. Create it with **jgen -e default**, then edit it. jgen prints which
+configuration each run uses.
 
 # BLUEPRINT REFERENCES
 
@@ -247,7 +277,9 @@ Extensions add to what every blueprint can use. There are three kinds:
 :   add rules for file and folder names. **filelist**, **placeholder**, **dot** and **conditional** are built in.
 
 An extension is a jar that lists its classes in **META-INF/services/** under the interface's name. Put the jar in a
-blueprints folder (see **FILES**). Extension names are unique, and built-in extensions can't be replaced.
+blueprints folder (see **FILES**). Extension names are unique, and built-in extensions can't be replaced. **jgen -g
+jgen-extension** starts one: a *jgen-ext-name* project with a path tag, a language pack and/or a template engine,
+tested through a sample blueprint that exists only under *src/test*.
 
 A blueprint names what it needs in **requires**, as *name* or *name*\@*minimum-version*. jgen refuses a blueprint
 whose requirements aren't installed, before reading its fields. A **validation** name that is neither built in nor
@@ -300,7 +332,7 @@ to *~/.jgen/blueprints*, so Tab does not start Java each time.
 :   The installation folder. The launcher sets it.
 
 **JGEN_HOME_DIR**
-:   Use this folder instead of *~/.jgen* for settings, the lock file and the cache. Useful in CI.
+:   Use this folder instead of *~/.jgen* for configurations, settings, the lock file and the cache. Useful in CI.
 
 **GITHUB_TOKEN**, **GH_TOKEN**
 :   A GitHub token, used to raise the API rate limit when fetching blueprints.
@@ -327,8 +359,9 @@ to *~/.jgen/blueprints*, so Tab does not start Java each time.
 *~/.jgen/cache/github/owner/repo/version/*
 :   Cached blueprint jars.
 
-*config/*
-:   Configuration files, written by **-e** and offered by interactive generation.
+*~/.jgen/configs/*
+:   Named configurations, written by **-e**, used by **-c** and offered by interactive generation. *default.json*,
+    when present, is used by every run without **-c**.
 
 *~/.cache/jgen/blueprint-names*
 :   The blueprint list used by shell completion (under *\$XDG_CACHE_HOME* if set). It is safe to delete.
@@ -350,40 +383,54 @@ to *~/.jgen/blueprints*, so Tab does not start Java each time.
 
 Generate a Chenile service from an edited sample:
 
-    jgen -g chenile-service -o orders.json
-    jgen -f orders.json
+    jgen -g chenile-service -o orders
+    jgen -f orders/input-file.json
+
+Emit a configuration and a sample input in one run, then generate with both:
+
+    jgen -e acme -g chenile-service -o orders
+    jgen -c acme -f orders/input-file.json
+
+Make your own default configuration, used by every run without **-c**:
+
+    jgen -e default
 
 Emit a workflow blueprint's input together with its sample workflow XML:
 
-    jgen -g wfcustom -e specs/
+    jgen -g wfcustom -o specs
     jgen -f specs/input-file.json
 
 Use a blueprint published on GitHub, then pin it for CI (**\--fetch** prints the hash):
 
     jgen --fetch github:acme/jgen-terraform@1.2.0
-    jgen -g github:acme/jgen-terraform@1.2.0#sha256:<hex> -o tf.json
-    jgen -f tf.json --trust
+    jgen -g github:acme/jgen-terraform@1.2.0#sha256:<hex> -o tf
+    jgen -f tf/input-file.json --trust
 
 Start a new blueprint in its own Git repository, ready to push (set **standaloneRepo** to **y** in the input):
 
-    jgen -g jgen-blueprint -o new-blueprint.json
-    jgen -f new-blueprint.json
+    jgen -g jgen-blueprint -o new-blueprint
+    jgen -f new-blueprint/input-file.json
 
-Find a blueprint in the catalogs and use it by name:
+Start a kebab-case path tag extension (path tag is the default choice):
+
+    jgen -g jgen-extension -o kebab
+    jgen -f kebab/input-file.json
+
+Find a blueprint, installed or in the catalogs, and use it by name:
 
     jgen --search terraform
-    jgen -g terraform@1.2.0 -o tf.json
+    jgen -g terraform@1.2.0 -o tf
 
 Write a template-only blueprint and try it from its folder, then use it from GitHub once tagged:
 
-    jgen -g dir:./jgen-terraform -o tf.json
-    jgen -f tf.json
-    jgen -g github:acme/jgen-terraform@0.1.0 -o tf.json
+    jgen -g dir:./jgen-terraform -o tf
+    jgen -f tf/input-file.json
+    jgen -g github:acme/jgen-terraform@0.1.0 -o tf-github
 
 Install a blueprint jar of your own:
 
     cp target/bp-docs-site-1.0.jar ~/.jgen/blueprints/
-    jgen -g docs-site -o docs.json
+    jgen -g docs-site -o docs
 
 See what a newer blueprint would change in an existing project:
 
@@ -393,14 +440,14 @@ See what a newer blueprint would change in an existing project:
 
 Work without network access:
 
-    jgen -g github:acme/jgen-terraform --offline -o tf.json
+    jgen -g github:acme/jgen-terraform --offline -o tf
 
 # VERSIONS
 
 Since 2.5.1, jgen has its own version line and release cadence, separate from Chenile's (2.1.*x*); 2.5.1 follows
 2.1.35. jgen depends only on released Chenile versions. Generated projects target the Chenile version in the
-configuration's **chenileVersion**, which defaults to the latest released Chenile. Change it with a config file
-(**-c**, or **-e** to create one). A blueprint that needs a newer Chenile says so with **sinceVersion** and refuses
+configuration's **chenileVersion**, which defaults to the latest released Chenile. Change it in a configuration
+(**-e** to create one, **-c** to use it; see **CONFIGURATION**). A blueprint that needs a newer Chenile says so with **sinceVersion** and refuses
 an older **chenileVersion**. jgen's own libraries are published as **org.chenile.jgen:jgen-base** and
 **org.chenile.jgen:jgen-ext-pebble**.
 

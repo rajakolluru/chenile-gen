@@ -28,6 +28,14 @@ _jgen_blueprint_names() {
     echo "dir:"
 }
 
+# Configuration names: the files in ~/.jgen/configs (or $JGEN_HOME_DIR/configs), without .json.
+_jgen_config_names() {
+    local f
+    for f in "${JGEN_HOME_DIR:-$HOME/.jgen}"/configs/*.json; do
+        [ -f "$f" ] && { f="${f##*/}"; echo "${f%.json}"; }
+    done
+}
+
 _jgen() {
     local cur prev words cword
     if declare -F _get_comp_words_by_ref >/dev/null 2>&1; then
@@ -45,9 +53,9 @@ _jgen() {
         fi
     fi
 
-    local options="-c --config -e --emit-config -f --input-file -o --output-file
+    local options="-c --config -e --emit-config -f --input-file -o --output-folder
         -g --generate-blueprint-file -r --regenerate --into --blueprint --fetch
-        --trust --offline --search --extensions --completion -h --help -V --version"
+        --trust --offline -l --list --search --extensions --completion -h --help -V --version"
 
     case "$prev" in
         -g|--generate-blueprint-file|--blueprint|--fetch)
@@ -69,15 +77,27 @@ _jgen() {
                 esac
             fi
             return 0 ;;
-        -f|--input-file|-c|--config)
+        -f|--input-file)
             type compopt >/dev/null 2>&1 && compopt -o filenames 2>/dev/null
             COMPREPLY=( $(compgen -f -X '!*.json' -- "$cur") $(compgen -d -- "$cur") )
             return 0 ;;
-        -o|--output-file|-e|--emit-config)
-            type compopt >/dev/null 2>&1 && compopt -o filenames 2>/dev/null
-            COMPREPLY=( $(compgen -f -- "$cur") )
+        -c|--config)
+            # A name from ~/.jgen/configs, or an absolute path.
+            case "$cur" in
+                /*) type compopt >/dev/null 2>&1 && compopt -o filenames 2>/dev/null
+                    COMPREPLY=( $(compgen -f -- "$cur") ) ;;
+                *)  COMPREPLY=( $(compgen -W "$(_jgen_config_names)" -- "$cur") ) ;;
+            esac
             return 0 ;;
-        -r|--regenerate|--into)
+        -e|--emit-config)
+            # A new name, or an absolute path: nothing to offer unless a path is being typed.
+            case "$cur" in
+                /*) type compopt >/dev/null 2>&1 && compopt -o filenames 2>/dev/null
+                    COMPREPLY=( $(compgen -f -- "$cur") ) ;;
+                *)  COMPREPLY=() ;;
+            esac
+            return 0 ;;
+        -o|--output-folder|-r|--regenerate|--into)
             type compopt >/dev/null 2>&1 && compopt -o filenames 2>/dev/null
             COMPREPLY=( $(compgen -d -- "$cur") )
             return 0 ;;
@@ -90,4 +110,4 @@ _jgen() {
     return 0
 }
 
-complete -o default -F _jgen jgen jgen.sh
+complete -F _jgen jgen jgen.sh

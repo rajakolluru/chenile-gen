@@ -12,7 +12,7 @@ From `chenile-gen/jgen`:
 
 ```sh
 mvn install
-jgen-cli/bin/jgen.sh -g chenile-process-management -e process-specs
+jgen-cli/bin/jgen.sh -g chenile-process-management -o process-specs
 # Edit process-specs/input-file.json and its companion process/schedule specifications.
 jgen-cli/bin/jgen.sh -f process-specs/input-file.json
 # Or use the checked-in example:

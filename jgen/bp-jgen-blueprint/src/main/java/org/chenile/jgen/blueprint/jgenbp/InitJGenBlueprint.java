@@ -2,20 +2,20 @@ package org.chenile.jgen.blueprint.jgenbp;
 
 import org.chenile.jgen.blueprints.BlueprintConfig;
 import org.chenile.jgen.blueprints.InitHook;
-import org.chenile.jgen.ext.Extensions;
 import org.chenile.jgen.util.CapUtils;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 
 /**
- * The blueprint that writes blueprints. With {@code standaloneRepo} it produces a self-contained project and sets
- * {@code initGit}, so JGen makes it a local Git repository; {@code githubRepository} (the blueprint's
+ * The blueprint that writes blueprints (extensions come from {@code jgen-extension}, {@link InitJGenExtension}).
+ * By default it produces a self-contained Maven project whose groupId and Java
+ * package come from the configuration (com.company.org), like every other blueprint. With {@code buildInJgen} it
+ * produces a module of the chenile-gen/jgen build instead. With {@code standaloneRepo} (self-contained only) it also
+ * sets {@code initGit}, so JGen makes it a local Git repository; {@code githubRepository} (the blueprint's
  * {@code gitRepositoryField}) becomes its {@code origin} remote when given.
  */
 public class InitJGenBlueprint implements InitHook {
@@ -34,11 +34,13 @@ public class InitJGenBlueprint implements InitHook {
         blueprintConfig.postInputCaptureHook = (Map<String,Object> map) -> {
             String blueprintName = (String)map.get("blueprintName");
             map.put("BlueprintName", CapUtils.capitalizeFirst(blueprintName));
+            // A module of chenile-gen/jgen lives in that repository: it is never a repository of its own.
+            if (Boolean.TRUE.equals(map.get("buildInJgen"))) map.put("standaloneRepo", Boolean.FALSE);
             // A standalone blueprint is generated as its own Git repository (JGen's git-initializer step).
             map.put("initGit", Boolean.TRUE.equals(map.get("standaloneRepo")));
-            // A standalone blueprint compiles against the JGen that generated it (org.chenile.jgen:jgen-base).
+            // A self-contained blueprint compiles against the JGen that generated it (org.chenile.jgen:jgen-base);
+            // a module of chenile-gen/jgen takes jgen-base from its parent.
             map.putIfAbsent("jgenVersion", org.chenile.jgen.util.JgenVersion.current());
-            addExtensionNames(map, blueprintName);
         };
         blueprintConfig.postProcessHook = (Map<String,Object> map) -> {
             Path project = projectFolder(map);
@@ -60,33 +62,8 @@ public class InitJGenBlueprint implements InitHook {
             String g = "git -C " + projectFolder(map);
             Object version = map.get("blueprintVersion");
             System.out.println("Release it (after pushing): " + g + " tag " + version + " && " + g + " push origin " + version
-                    + "\nThen anyone can use it with: jgen -g github:" + repo);
+                    + "\nThen anyone can use it with: jgen -g github:" + repo + " -o <folder>");
         };
-    }
-
-    /**
-     * Names for the sample extensions. Extension names are unique across all kinds, and rule and helper names across
-     * all packs, so each is derived from the blueprint name: for "demo", path tag demo-kebab, language pack demo
-     * (rule DEMO_LABEL, helper demoLabel) and template engine demo-subst for ".demo" files.
-     */
-    static void addExtensionNames(Map<String, Object> map, String blueprintName) {
-        boolean pathTag = Boolean.TRUE.equals(map.get("pathTag"));
-        boolean languagePack = Boolean.TRUE.equals(map.get("languagePack"));
-        boolean templateEngine = Boolean.TRUE.equals(map.get("templateEngine"));
-        map.put("tagName", blueprintName.toLowerCase() + "-kebab");
-        map.put("packName", blueprintName.toLowerCase());
-        map.put("ruleName", Extensions.helpers().get("upperSnakeCase").apply(blueprintName) + "_LABEL");
-        map.put("helperName", blueprintName + "Label");
-        map.put("engineName", blueprintName.toLowerCase() + "-subst");
-        map.put("engineExt", blueprintName.toLowerCase());
-
-        List<String> required = new ArrayList<>();
-        if (pathTag) required.add((String) map.get("tagName"));
-        if (languagePack) required.add((String) map.get("packName"));
-        if (templateEngine) required.add((String) map.get("engineName"));
-        map.put("anyExtension", !required.isEmpty());
-        map.put("requiresJson", String.join(", ", required.stream().map(name -> "\"" + name + "\"").toList()));
-        if (!required.isEmpty()) map.put("firstExtension", required.get(0));
     }
 
     static Path projectFolder(Map<String, Object> map) {

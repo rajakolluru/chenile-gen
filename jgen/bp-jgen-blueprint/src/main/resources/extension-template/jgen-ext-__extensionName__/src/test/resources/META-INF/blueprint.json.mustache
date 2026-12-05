@@ -1,0 +1,29 @@
+{
+  "name" : "{{extensionName}}-sample",
+  "description" : "Test-only blueprint that uses the {{extensionName}} extensions. It is under src/test, so the jar exposes no blueprint.",
+  "templateFolder": "{{extensionName}}-sample-template",
+  "requires": [{{{requiresJson}}}],
+  "inputFields" :[
+    {
+      "name" : "projectName",
+      "type" : "STRING",
+      "description": "Name of the project to generate",
+      "validation" : "PROJECT_NAME"
+    },
+{{#languagePack}}
+    {
+      "name" : "label",
+      "type" : "STRING",
+      "description": "A label for the project, e.g. order-desk",
+      "defaultValue" : "my-project",
+      "validation" : "{{ruleName}}"
+    },
+{{/languagePack}}
+    {
+      "name" : "destFolder",
+      "type" : "STRING",
+      "description": "Destination Folder",
+      "defaultValue" : "${defaultDestFolder}"
+    }
+  ]
+}

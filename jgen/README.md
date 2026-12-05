@@ -35,7 +35,8 @@ The repository currently packages these built-in blueprints:
 - `it`: generates an integration test project
 - `minimonolith`: generates a mini monolith
 - `mybatisQuery`: generates a MyBatis query module
-- `jgen-blueprint`: generates a new JGen blueprint module
+- `jgen-blueprint`: generates a new JGen blueprint, as a self-contained project or a module of this build
+- `jgen-extension`: generates a new JGen extension jar (path tag, language pack or template engine) that exposes no blueprint
 
 These names are the values used with `-g` and in input JSON files under the `blueprint` field.
 
@@ -100,11 +101,13 @@ Internally, the CLI does very little generation work itself. Its responsibility 
 
 ## CLI Options
 
-- `-c, --config`: load a config JSON instead of the bundled default config
-- `-e, --emit-config`: copy global config into `config/`; with `-g`, emit companion sample input files
+- `-c, --config <name>`: use `~/.jgen/configs/<name>.json`, or an absolute path (default: `~/.jgen/configs/default.json` if it exists, else the bundled config)
+- `-e, --emit-config <name>`: copy the bundled config to `~/.jgen/configs/<name>.json`, or an absolute path; never overwrites; with `-g`, it is written first and used for the sample
 - `-f, --input-file`: read blueprint inputs from a JSON file
-- `-g, --generate-blueprint-file`: generate a sample input JSON for a specific blueprint
-- `-o, --output-file`: write the generated sample input JSON to a file
+- `-g, --generate-blueprint-file`: generate a sample input JSON for a specific blueprint (needs `-o`)
+- `-o, --output-folder <folder>`: required with `-g`; receives `input-file.json` and any companion sample files
+- `-l, --list`: list installed blueprints, then those from cached catalogs and cached GitHub releases
+- `--search [text]`: search installed blueprints (name, description, category) and the catalogs (name, description, tags); everything without text
 
 ## Interactive Flow
 
@@ -112,7 +115,7 @@ Running `jgen` without `-f` starts interactive mode.
 
 The flow is:
 
-1. If a local `config/` folder exists, the CLI offers those config files as choices.
+1. If `~/.jgen/configs/` holds configurations other than `default.json`, the CLI offers them as choices (unless `-c` is given).
 2. It loads all registered blueprints from the classpath.
 3. It displays the available blueprints as a menu.
 4. It prompts for each declared input field.
@@ -185,8 +188,8 @@ then allow the following additions:
 For non-interactive use, first emit the current input contract, then edit it:
 
 ```bash
-jgen-cli/bin/jgen.sh -g chenile-ecosystem -o ecosystem-input.json
-jgen-cli/bin/jgen.sh -f ecosystem-input.json
+jgen-cli/bin/jgen.sh -g chenile-ecosystem -o ecosystem-input
+jgen-cli/bin/jgen.sh -f ecosystem-input/input-file.json
 ```
 
 Use `y` or `n` for the option fields in an input JSON file. When service
@@ -200,41 +203,41 @@ mini monoliths together.
 ## Generating a Sample Input File
 
 The `-g` option emits a sample JSON file for a named blueprint based on that blueprint's declared input fields.
+`-o` is required: it names the folder that receives `input-file.json`.
 
 Example:
 
 ```bash
-jgen-cli/bin/jgen.sh -g chenile-api -o api-input.json
+jgen-cli/bin/jgen.sh -g chenile-api -o api-input
 ```
 
 That file can then be edited and used for non-interactive generation:
 
 ```bash
-jgen-cli/bin/jgen.sh -f api-input.json
+jgen-cli/bin/jgen.sh -f api-input/input-file.json
 ```
 
 This is the safest way to learn a blueprint because the generated JSON shows exactly which fields the blueprint expects.
 
 ### Companion samples for file inputs
 
-Add `-e` to emit blueprint-owned sample files alongside the main input JSON:
+Blueprints that take file inputs also write their own sample files into the `-o` folder, next to the main
+input JSON:
 
 ```bash
-jgen-cli/bin/jgen.sh -g chenile-process-management -e process-specs
-jgen-cli/bin/jgen.sh -g wfcustom -e workflow-specs
+jgen-cli/bin/jgen.sh -g chenile-process-management -o process-specs
+jgen-cli/bin/jgen.sh -g wfcustom -o workflow-specs
 ```
 
 The first command creates `process-specs/input-file.json`,
 `process-specs/input-file-processSpec.json` and
 `process-specs/input-file-scheduleSpec.json`; the second creates
 `workflow-specs/input-file.json` and `workflow-specs/input-file-xmlFile.xml`.
+
 The main input JSON contains paths to these companions. Fill in required
 project/service names and customize the samples, then run
 `jgen -f process-specs/input-file.json`. Emission never runs project-generation
-hooks and refuses to overwrite existing main or companion files. Without `-e`,
-`-g` retains its existing placeholder behavior. The legacy `-o <input-file>` form
-remains available when `-e` has no folder argument.
-Standalone `-e <config-file>` still emits global configuration.
+hooks and refuses to overwrite existing main or companion files.
 
 Blueprint authors register `SampleInputFile` emitters in
 `BlueprintConfig.sampleInputFiles`, keyed by their FILE input name. The emitter
@@ -243,9 +246,34 @@ owns the content; the framework only assigns
 reference. Packaged JSON/XML resources can use `SampleInputFile.resource(...)`;
 custom emitters can write their own sample data without CLI changes.
 
+### Configuration and sample together
+
+`-e` can be combined with `-g`. JGen writes the configuration first and builds the sample from it, unless `-c`
+names another configuration:
+
+```bash
+jgen-cli/bin/jgen.sh -e acme -g chenile-service -o orders
+# edit ~/.jgen/configs/acme.json and orders/input-file.json
+jgen-cli/bin/jgen.sh -c acme -f orders/input-file.json
+```
+
 ## Configuration
 
-The default generator config is packaged in:
+Configurations live in one place, `~/.jgen/configs/` (under `$JGEN_HOME_DIR` if set), so they work from any
+folder. `-c` and `-e` take a name, meaning `~/.jgen/configs/<name>.json` (`.json` is optional), or an absolute
+path. Relative paths such as `./acme.json` are refused.
+
+```bash
+jgen -e default        # ~/.jgen/configs/default.json: used whenever -c is not given
+jgen -e acme           # ~/.jgen/configs/acme.json
+jgen -c acme -f orders/input-file.json
+jgen -c /work/team/jgen.json -f orders/input-file.json
+```
+
+`default` is special: when it exists, every run without `-c` uses it. Without it, JGen uses the bundled config.
+`-e` never overwrites an existing configuration. JGen prints which configuration each run uses.
+
+The bundled config is packaged in:
 
 `jgen-base/src/main/resources/config.json`
 
@@ -309,10 +337,10 @@ config version.
 | `2.1.31` | `2.2.0` | generation proceeds |
 
 For example, this command rejects a headless-service blueprint when
-`config/chenile-2.1.8.json` declares `"chenileVersion": "2.1.8"`:
+`~/.jgen/configs/chenile-2.1.8.json` declares `"chenileVersion": "2.1.8"`:
 
 ```bash
-jgen-cli/bin/jgen.sh -c config/chenile-2.1.8.json -f headless-service-input.json
+jgen-cli/bin/jgen.sh -c chenile-2.1.8 -f headless-service-input.json
 ```
 
 The error identifies the blueprint, required version, and configured version:
@@ -522,10 +550,10 @@ make all
 2. Generate a sample input file:
 
 ```bash
-jgen-cli/bin/jgen.sh -g chenile-api -o orders.json
+jgen-cli/bin/jgen.sh -g chenile-api -o orders
 ```
 
-3. Edit `orders.json`:
+3. Edit `orders/input-file.json`:
 
 ```json
 {
@@ -542,7 +570,7 @@ jgen-cli/bin/jgen.sh -g chenile-api -o orders.json
 4. Run generation:
 
 ```bash
-jgen-cli/bin/jgen.sh -f orders.json
+jgen-cli/bin/jgen.sh -f orders/input-file.json
 ```
 
 What happens next:
@@ -555,43 +583,72 @@ What happens next:
 6. conditional folders such as `%%jpa=true%%` are applied
 7. the output becomes a ready-to-build generated service project
 
+## Creating an Extension With `jgen-extension`
+
+`jgen-extension` generates `jgen-ext-<extensionName>/`, a jar of [extensions](https://jgen.chenile.org/extensions/)
+that exposes no blueprint (no `bp-` prefix, no `META-INF/blueprint.json` in `src/main`). It asks the same layout
+questions as `jgen-blueprint` (`buildInJgen`, then `standaloneRepo`, `groupId`, `extensionVersion`), and which
+extensions to include; at least one is required:
+
+| Input | Default | Class | What it does |
+|---|---|---|---|
+| `pathTag` | `y` | `<ExtensionName>KebabTag` (tag `<name>-kebab`, order 250) | `++key++` in a file or folder name becomes the kebab-case input value |
+| `languagePack` | `n` | `<ExtensionName>Pack` (pack `<name>`) | rule `<NAME>_LABEL` and helper `<name>Label` |
+| `templateEngine` | `n` | `<ExtensionName>TemplateEngine` (engine `<name>-subst`) | renders `*.<name>` files, replacing `${key}` and `${key\|helper}` |
+
+Each class is in `<com>.<company>.<org>.<extensionName>` and listed in its `META-INF/services` file. The tests use a
+sample blueprint, `<extensionName>-sample`, that lives only in `src/test/resources`: it names the extensions in
+`requires` and its templates use them, so `mvn test` exercises the extensions the way JGen does while the jar ships
+only the extensions.
+
+```bash
+jgen -g jgen-extension -o kebab            # pathTag is y by default: just the kebab-case path tag
+# set extensionName in kebab/input-file.json
+jgen -f kebab/input-file.json
+cd output/jgen-ext-<extensionName> && mvn package
+cp target/jgen-ext-*.jar ~/.jgen/blueprints/ && jgen --extensions
+```
+
+Names come from the extension name, because extension, rule and helper names are global. `InitJGenExtension`
+derives them. Extensions are discovered only from jars in a blueprints folder (`~/.jgen/blueprints`,
+`JGEN_BLUEPRINTS`), not from blueprints fetched with `jgen -g github:…`.
+
 ## Creating a New Blueprint With `jgen-blueprint`
 
-The repository includes a blueprint named `jgen-blueprint` whose job is to generate the skeleton of a new blueprint module.
+The repository includes a blueprint named `jgen-blueprint` whose job is to generate the skeleton of a new blueprint.
 
-This is useful when you want to add a new `bp-*` module without starting from an empty directory. It does not generate a complete blueprint implementation. It generates the module shell that you then finish manually.
+It does not generate a complete blueprint implementation. It generates the project shell that you then finish.
+Its first question decides where the blueprint will be built:
+
+| `buildInJgen` | What you get |
+|---|---|
+| `n` (default) | A self-contained Maven project that builds anywhere. Its groupId defaults to `com.company.org` from the JGen configuration (override it with `groupId`); its version is `blueprintVersion`; it depends on `org.chenile.jgen:jgen-base` (the generating JGen's version) as `provided`. With `standaloneRepo` set to `y` it also gets a README, a release workflow and a local Git repository ready to push. |
+| `y` | A `bp-*` module of the `chenile-gen/jgen` build: parent `org.chenile.jgen:jgen` at `${revision}` with `../pom.xml`. Generate it into `chenile-gen/jgen` and add it to the modules there (see Step 7). |
+
+Either way the Java package is built from the configuration, exactly as for `chenile-service`:
+`<com>.<company>.<org>.<blueprintName>`.
 
 ### What `jgen-blueprint` Generates
 
-The scaffold generator creates a new module with the usual blueprint layout:
+The scaffold generator creates a project with the usual blueprint layout (`com/company/org` come from the
+configuration):
 
 ```text
 bp-<blueprintName>/
   pom.xml
-  src/main/java/org/chenile/jgen/blueprint/<blueprintName>/package-info.java
-  src/main/java/org/chenile/jgen/blueprint/<blueprintName>/Init<BlueprintName>Blueprint.java
+  src/main/java/<com>/<company>/<org>/<blueprintName>/package-info.java
+  src/main/java/<com>/<company>/<org>/<blueprintName>/Init<BlueprintName>Blueprint.java
   src/main/resources/META-INF/blueprint.json
+  src/main/resources/<blueprintName>-template/...
+  src/test/java/<com>/<company>/<org>/<blueprintName>/<BlueprintName>BlueprintTest.java
 ```
 
 The generated files come from the templates under:
 
 `bp-jgen-blueprint/src/main/resources/blueprint-template`
 
-#### Sample extensions
-
-Three inputs add a working sample of each [extension point](https://jgen.chenile.org/extensions/) to the new
-blueprint, with its `META-INF/services` file, a `requires` entry in `blueprint.json`, a template that uses it and a
-test in the generated `<BlueprintName>BlueprintTest`:
-
-| Input | Class | What it does |
-|---|---|---|
-| `pathTag` | `<BlueprintName>KebabTag` (tag `<name>-kebab`, order 250) | `++key++` in a file or folder name becomes the kebab-case input value |
-| `languagePack` | `<BlueprintName>Pack` (pack `<name>`) | rule `<NAME>_LABEL` (used by a `label` input) and helper `<name>Label` |
-| `templateEngine` | `<BlueprintName>TemplateEngine` (engine `<name>-subst`) | renders `*.<name>` files, replacing `${key}` and `${key\|helper}` |
-
-Names come from the blueprint name, because extension, rule and helper names are global. `InitJGenBlueprint`
-derives them. Extensions are discovered only from jars in a blueprints folder (`~/.jgen/blueprints`,
-`JGEN_BLUEPRINTS`), not from blueprints fetched with `jgen -g github:…`.
+A blueprint ships no extensions. To write a path tag, language pack or template engine, use `jgen-extension`
+(see "Creating an Extension With `jgen-extension`" below).
 
 ### Step 1: Generate the Skeleton
 
@@ -604,7 +661,7 @@ make all
 Generate a sample input file for the scaffold generator:
 
 ```bash
-jgen-cli/bin/jgen.sh -g jgen-blueprint -o new-blueprint.json
+jgen-cli/bin/jgen.sh -g jgen-blueprint -o new-blueprint
 ```
 
 Edit the file. Example:
@@ -614,6 +671,10 @@ Edit the file. Example:
   "blueprint": "jgen-blueprint",
   "blueprintName": "invoice",
   "destFolder": "./output",
+  "buildInJgen": "n",
+  "standaloneRepo": "n",
+  "groupId": "com.mycompany.myorg",
+  "blueprintVersion": "0.1.0",
   "security": "n",
   "jpa": "y",
   "cloudSwitchEnabled": "n"
@@ -623,10 +684,10 @@ Edit the file. Example:
 Run the generator:
 
 ```bash
-jgen-cli/bin/jgen.sh -f new-blueprint.json
+jgen-cli/bin/jgen.sh -f new-blueprint/input-file.json
 ```
 
-That produces a new module such as:
+That produces a new project such as:
 
 ```text
 ./output/bp-invoice
@@ -744,9 +805,14 @@ Your blueprint templates can use the same conventions as the built-in blueprints
 
 These features are implemented by the shared processor chain in `jgen-base`, so your blueprint gets them automatically.
 
-### Step 7: Wire the New Module Into This Repository
+### Step 7: Make It Available to JGen
 
-If you want your new blueprint to be available from the built CLI in this repository, you need to add it to the build.
+A self-contained blueprint (`buildInJgen` = `n`) needs no wiring: `mvn package`, then copy
+`target/bp-<blueprintName>-*.jar` into `~/.jgen/blueprints/` (or publish it on GitHub and use
+`jgen -g github:<owner>/<repo>`).
+
+For a module of this build (`buildInJgen` = `y`), generated into `chenile-gen/jgen`, add it to the build so that the
+CLI in this repository ships it.
 
 Update the root `pom.xml`:
 

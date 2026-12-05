@@ -82,8 +82,8 @@ or write its hooks in [JavaScript](https://jgen.chenile.org/scripting/) instead.
 be the repository or its `src/main/resources`. It is not cached or locked, and your edits apply on the next run:
 
 ```bash
-jgen -g dir:./jgen-terraform -o tf.json
-jgen -f tf.json
+jgen -g dir:./jgen-terraform -o tf
+jgen -f tf/input-file.json
 jgen -r ./output/infra            # after editing the templates: see what changed
 ```
 
@@ -137,10 +137,10 @@ regenerates with a newer version, so you can see what an upgrade would change.
 
 ```bash
 jgen --fetch github:acme/jgen-terraform          # fetch, verify, cache and describe it
-jgen -g github:acme/jgen-terraform@1.2.0 -o tf.json
-jgen -f tf.json                                  # tf.json says "blueprint": "github:acme/jgen-terraform@1.2.0"
-jgen -g github:stranger/jgen-x --trust           # trust a new source for this run only
-jgen -g github:acme/jgen-terraform --offline     # cache only
+jgen -g github:acme/jgen-terraform@1.2.0 -o tf
+jgen -f tf/input-file.json                       # it says "blueprint": "github:acme/jgen-terraform@1.2.0"
+jgen -g github:stranger/jgen-x --trust -o x      # trust a new source for this run only
+jgen -g github:acme/jgen-terraform --offline -o tf2   # cache only
 ```
 
 ## From code

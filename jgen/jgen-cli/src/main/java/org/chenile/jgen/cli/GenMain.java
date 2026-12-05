@@ -25,7 +25,6 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.*;
 
 import static org.chenile.jgen.cli.InputCapture.captureField;
@@ -39,19 +38,22 @@ import static org.chenile.jgen.cli.InputCapture.captureOneOfMany;
         versionProvider = VersionProvider.class,
         description = "Java Based Blueprint Generator with support for plugins")
 public class GenMain implements Runnable {
-    public static final String DEFAULT_CONFIG_FILE = "config/jgen-config.json";
+    /** The configuration used when -c is not given, if it exists in the configs folder. */
+    public static final String DEFAULT_CONFIG_NAME = "default";
     private final ObjectMapper objectMapper = new ObjectMapper();
     ObjectWriter prettyWriter = objectMapper.writerWithDefaultPrettyPrinter();
-    @CommandLine.Option(names = {"-c", "--config"}, description = "Name of config file.")
+    @CommandLine.Option(names = {"-c", "--config"}, paramLabel = "NAME",
+            description = "Uses ~/.jgen/configs/NAME.json, or an absolute path (default: ~/.jgen/configs/default.json if it exists, else the bundled configuration)")
     private File configFile;
-    @CommandLine.Option(names = {"-e", "--emit-config"}, arity = "0..1", fallbackValue = "",
-            description = "Emits config; with -g, argument is a folder for input-file.json and companion samples")
+    @CommandLine.Option(names = {"-e", "--emit-config"}, paramLabel = "NAME",
+            description = "Writes a copy of the bundled configuration to ~/.jgen/configs/NAME.json, or an absolute path; with -g, written first and used for the sample unless -c is given")
     private File configFileToEmit;
     @CommandLine.Option(names = {"-f", "--input-file"}, description = "Uses the input file instead of prompting")
     private File inputFile;
-    @CommandLine.Option(names = {"-o", "--output-file"}, description = "Writes the generated blueprint input file (for -g without a folder-valued -e)")
-    private File outputFile;
-    @CommandLine.Option(names = {"-g", "--generate-blueprint-file"}, description = "Generates a sample input file for the specified blueprint")
+    @CommandLine.Option(names = {"-o", "--output-folder"}, paramLabel = "FOLDER",
+            description = "Required with -g: the folder for input-file.json and any companion sample files")
+    private File outputFolder;
+    @CommandLine.Option(names = {"-g", "--generate-blueprint-file"}, description = "Writes a sample input file for the blueprint into the -o folder")
     private String generateBluePrint;
     @CommandLine.Option(names = {"-r", "--regenerate"}, description = "Regenerates a JGen-generated project with the current blueprint version into a separate folder and reports what changed")
     private File regenerateProject;
@@ -74,6 +76,9 @@ public class GenMain implements Runnable {
     @CommandLine.Option(names = {"--extensions"},
             description = "Lists the installed extensions: template engines, language packs (with their validation rules and helpers) and path tags")
     private boolean listExtensions;
+    @CommandLine.Option(names = {"-l", "--list"},
+            description = "Lists the installed blueprints, then those from cached catalogs and cached GitHub releases")
+    private boolean listForPeople;
     @CommandLine.Option(names = {"--list-blueprints"}, hidden = true,
             description = "Lists installed and cached blueprints, one per line with a tab-separated description (used by completion)")
     private boolean listBlueprints;
@@ -103,6 +108,10 @@ public class GenMain implements Runnable {
                 listBlueprints();
                 return;
             }
+            if (listForPeople){
+                listForPeople();
+                return;
+            }
             if (fetchBlueprint != null){
                 fetch();
                 return;
@@ -112,17 +121,21 @@ public class GenMain implements Runnable {
                 return;
             }
             if (generateBluePrint != null){
+                if (outputFolder == null)
+                    throw new IllegalArgumentException("-g requires -o <folder> for the sample input");
+                if (configFileToEmit != null) {
+                    Path emitted = emitConfigFile();
+                    if (configFile == null) configFile = emitted.toFile();
+                }
                 generateBluePrintFile();
                 return;
             }
             if (configFileToEmit != null) {
-                if (configFileToEmit.getPath().isBlank())
-                    throw new IllegalArgumentException("-e requires a config filename, or use -g and -o for blueprint samples");
                 emitConfigFile();
                 return;
             }
             try (Scanner scanner = new Scanner(System.in)) {
-                if(inputFile == null) checkConfigFiles(scanner);
+                if (inputFile == null && configFile == null) chooseConfig(scanner);
                 blueprint(scanner);
             }
         } catch (Exception e) {
@@ -163,28 +176,14 @@ public class GenMain implements Runnable {
         for(InputField inf: blueprintConfig.inputFields){
             expectedMap.put(inf.name, (inf.type == FieldType.RECORD_ARRAY || inf.type == FieldType.POM_Dependencies) ? List.of() : resolveDefaultValue(inf, configMap));
         }
-        File destination = outputFile;
-        if (configFileToEmit != null && !configFileToEmit.getPath().isBlank()) {
-            if (outputFile != null)
-                throw new IllegalArgumentException("Use -e <folder> without -o; the input filename is input-file.json");
-            Path folder = configFileToEmit.toPath().toAbsolutePath().normalize();
-            if (Files.exists(folder) && !Files.isDirectory(folder))
-                throw new IllegalArgumentException("The -e destination must be a folder: " + folder);
-            Files.createDirectories(folder);
-            destination = folder.resolve("input-file.json").toFile();
-        } else if (configFileToEmit != null && destination == null) {
-            throw new IllegalArgumentException("Use -e <folder> when generating blueprint samples");
-        }
-        if (configFileToEmit != null) {
-            if (destination == null)
-                throw new IllegalArgumentException("Companion samples require -e <folder>");
-            BlueprintSampleEmitter.emit(blueprintConfig, destination.toPath(), expectedMap);
-        }
+        Path folder = outputFolder.toPath().toAbsolutePath().normalize();
+        if (Files.exists(folder) && !Files.isDirectory(folder))
+            throw new IllegalArgumentException("The -o destination must be a folder: " + folder);
+        Files.createDirectories(folder);
+        File destination = folder.resolve("input-file.json").toFile();
+        BlueprintSampleEmitter.emit(blueprintConfig, destination.toPath(), expectedMap);
+
         String s = prettyWriter.writeValueAsString(expectedMap);
-        if (destination == null) {
-            System.out.println(s);
-            return;
-        }
         try (FileWriter writer = new FileWriter(destination)) {
             writer.write(s);
             System.out.println("The file " + destination + " generated successfully with the inputs expected from blueprint " + generateBluePrint);
@@ -194,56 +193,55 @@ public class GenMain implements Runnable {
     }
 
     /**
-     * Checks if there is a config folder. Gives an option to use one of the configs
-     * that are present in the folder.
+     * Offers the configurations in ~/.jgen/configs. The first choice is the default: default.json if it exists,
+     * otherwise the bundled configuration. Asks nothing when there is no other configuration to choose.
      */
-    private void checkConfigFiles(Scanner scanner) {
-        File config = new File("config");
-        if (!config.exists() || !config.isDirectory()) return;
-        File[] files = config.listFiles();
-        if (files == null || files.length == 0) return;
-        System.out.println("Found the following files in the config folder. Do you want to use them?");
-        List<String> fileNames = new ArrayList<>();
-        fileNames.add("Use Default Config");
-        for (File file : files){
-            fileNames.add(file.getName());
+    private void chooseConfig(Scanner scanner) throws IOException {
+        Path folder = configsFolder();
+        if (!Files.isDirectory(folder)) return;
+        String defaultFile = DEFAULT_CONFIG_NAME + ".json";
+        List<Path> others;
+        try (var files = Files.list(folder)) {
+            others = files.filter(p -> Files.isRegularFile(p) && p.getFileName().toString().endsWith(".json")
+                    && !p.getFileName().toString().equals(defaultFile)).sorted().toList();
         }
-        int c = captureOneOfMany(scanner,fileNames);
-        if (c == 1){
-            configFile = null;
-            return;
-        }
-        configFile = files[c-2];
+        if (others.isEmpty()) return;
+        System.out.println("Configurations in " + folder + ":");
+        List<String> names = new ArrayList<>();
+        names.add(Files.isRegularFile(folder.resolve(defaultFile)) ? DEFAULT_CONFIG_NAME : DEFAULT_CONFIG_NAME + " (bundled)");
+        others.forEach(p -> names.add(p.getFileName().toString().replaceFirst("\\.json$", "")));
+        int c = captureOneOfMany(scanner, names);
+        if (c > 1) configFile = others.get(c - 2).toFile();
     }
 
-    private void emitConfigFile() throws Exception{
-        CopyFromJar copyFromJar = new CopyFromJar();
-        if (!configFileToEmit.getPath().startsWith("config/")){
-            if(!createConfigFolder()){
-                System.exit(1);
-            };
-            System.out.println("Creating the file in the config folder (by convention)");
-            configFileToEmit = new File("config/" + configFileToEmit.getPath());
-        }
-        if (!configFileToEmit.getPath().endsWith(".json")){
-            configFileToEmit = new File(configFileToEmit.getPath() + ".json");
-        }
-        Path targetFile = Paths.get(configFileToEmit.getPath());
-        copyFromJar.copyFromJar("config.json",targetFile);
-        System.out.println("Making a copy of the config file to " + targetFile);
+    /** Writes a copy of the bundled configuration where -e says, and returns that file. Never overwrites. */
+    private Path emitConfigFile() throws Exception {
+        Path target = configPath(configFileToEmit);
+        if (Files.exists(target))
+            throw new IllegalArgumentException("The configuration " + target + " already exists; edit it, or choose another name");
+        Files.createDirectories(target.getParent());
+        new CopyFromJar().copyFromJar("config.json", target);
+        System.out.println("Wrote the configuration " + target
+                + (target.equals(configsFolder().resolve(DEFAULT_CONFIG_NAME + ".json")) ? " (used whenever -c is not given)" : ""));
+        return target;
     }
 
-    private boolean createConfigFolder(){
-        File configFolder = new File("config");
-        if (configFolder.exists() && !configFolder.isDirectory()){
-            System.out.println("Found a config file which is not a folder. Make sure you have a config folder");
-            return false;
-        }
+    /** ~/.jgen/configs: the one place where named configurations live. */
+    private Path configsFolder() {
+        return org.chenile.jgen.remote.JgenSettings.home().resolve("configs");
+    }
 
-        if (!configFolder.exists() ){
-            return configFolder.mkdirs();
-        }
-        return true;
+    /**
+     * Resolves the argument of -c or -e: an absolute path is used as given; a bare name (with or without .json)
+     * means ~/.jgen/configs/NAME.json. Relative paths are refused so that configurations live in one place.
+     */
+    private Path configPath(File given) {
+        String text = given.getPath();
+        if (given.isAbsolute()) return given.toPath().normalize();
+        if (text.isBlank() || text.contains("/") || text.contains(File.separator) || text.equals(".") || text.equals(".."))
+            throw new IllegalArgumentException("Configuration \"" + text + "\" must be a name (stored in "
+                    + configsFolder() + ") or an absolute path");
+        return configsFolder().resolve(text.endsWith(".json") ? text : text + ".json");
     }
 
     private void blueprint(Scanner scanner) throws Exception {
@@ -344,50 +342,98 @@ public class GenMain implements Runnable {
                 : " (" + entry.implementation().getClass().getName() + ")");
     }
 
-    /** Installed blueprints, then cached github: references, as "name<TAB>description" lines. */
+    /** Installed blueprints, then cached github: references, as "name<TAB>description" lines (used by completion). */
     private void listBlueprints() throws IOException {
+        for (var rows : blueprintsBySource().values())
+            for (var row : rows) System.out.println(row[0] + "\t" + row[1]);
+    }
+
+    /** The same blueprints as {@link #listBlueprints()}, grouped by where they come from, in aligned columns. */
+    private void listForPeople() throws IOException {
+        var sections = blueprintsBySource();
+        int width = sections.values().stream().flatMap(List::stream).mapToInt(row -> row[0].length()).max().orElse(10);
+        for (var section : sections.entrySet()) {
+            if (section.getValue().isEmpty()) continue;
+            System.out.println(section.getKey() + ":");
+            for (var row : section.getValue()) System.out.printf("  %-" + width + "s  %s%n", row[0], row[1]);
+            System.out.println();
+        }
+        System.out.println("Use one with: jgen -g <name> -o <folder>   (find more with: jgen --search [text])");
+    }
+
+    /**
+     * Name and description of every blueprint jgen can use without contacting GitHub, by source:
+     * installed, from cached catalogs, and cached github: releases. Never fails on a bad catalog cache.
+     */
+    private Map<String, List<String[]>> blueprintsBySource() throws IOException {
+        Map<String, List<String[]>> sections = new LinkedHashMap<>();
+        List<String[]> installed = new ArrayList<>();
         Registry.blueprints.values().stream()
                 .sorted(Comparator.comparing((BlueprintConfig b) -> b.name))
-                .forEach(b -> System.out.println(b.name + "\t" + oneLine(b.description)));
+                .forEach(b -> installed.add(new String[]{b.name, oneLine(b.description)}));
+        sections.put("Installed blueprints", installed);
+        List<String[]> fromCatalogs = new ArrayList<>();
         try {
             for (var catalog : resolver().catalogs().cachedOnly())
                 for (var entry : catalog.catalog().blueprints.entrySet())
-                    System.out.println(entry.getKey() + "\t" + oneLine(entry.getValue().description)
-                            + " (catalog " + catalog.alias() + ")");
+                    fromCatalogs.add(new String[]{entry.getKey(), oneLine(entry.getValue().description)
+                            + " (catalog " + catalog.alias() + ")"});
         } catch (IOException ignored) {
-            // completion must never fail
+            // listing must never fail
         }
+        sections.put("From cached catalogs", fromCatalogs);
+        List<String[]> cachedReleases = new ArrayList<>();
+        sections.put("Cached GitHub releases", cachedReleases);
         Path cache = org.chenile.jgen.remote.JgenSettings.home().resolve("cache").resolve("github");
-        if (!Files.isDirectory(cache)) return;
+        if (!Files.isDirectory(cache)) return sections;
         try (var versions = Files.find(cache, 3, (p, a) -> a.isDirectory() && cache.relativize(p).getNameCount() == 3)) {
             versions.map(cache::relativize).sorted()
-                    .forEach(p -> System.out.println("github:" + p.getName(0) + "/" + p.getName(1) + "@" + p.getName(2)
-                            + "\tcached release"));
+                    .forEach(p -> cachedReleases.add(new String[]{"github:" + p.getName(0) + "/" + p.getName(1)
+                            + "@" + p.getName(2), "cached release"}));
         }
+        return sections;
     }
 
+    /**
+     * Installed blueprints whose name, description or category contain the text, then catalog entries whose name,
+     * description or tags do; everything for blank text. Says plainly when catalogs are unreadable or empty.
+     */
     private void search() throws IOException {
+        String needle = searchText.toLowerCase(Locale.ROOT).trim();
+        List<String[]> rows = new ArrayList<>();
+        Registry.blueprints.values().stream()
+                .filter(b -> needle.isEmpty() || (b.name + " " + Objects.toString(b.description, "") + " "
+                        + Objects.toString(b.category, "")).toLowerCase(Locale.ROOT).contains(needle))
+                .sorted(Comparator.comparing((BlueprintConfig b) -> b.name))
+                .forEach(b -> rows.add(new String[]{"installed/" + b.name, oneLine(b.description),
+                        b.category == null || b.category.isBlank() ? "" : "[" + b.category + "]"}));
         var catalogs = resolver().catalogs();
         var loaded = catalogs.all();
-        if (loaded.isEmpty()) {
-            System.out.println("No catalogs could be read" + (offline ? " (offline, and none cached)." : "."));
-            return;
-        }
-        var matches = catalogs.search(searchText);
-        if (matches.isEmpty()) {
-            System.out.println("No blueprints match \"" + searchText + "\" in "
-                    + loaded.stream().map(org.chenile.jgen.remote.Catalogs.Loaded::alias).toList());
-            return;
-        }
-        int width = matches.stream().mapToInt(m -> m.catalog().alias().length() + 1 + m.name().length()).max().orElse(10);
-        for (var match : matches) {
-            String id = match.catalog().alias() + "/" + match.name();
-            System.out.printf("%-" + width + "s  %s%n", id, oneLine(match.entry().description));
-            System.out.printf("%-" + width + "s  %s%s%n", "", match.entry().source,
-                    match.entry().tags.isEmpty() ? "" : "  [" + String.join(", ", match.entry().tags) + "]");
+        for (var match : catalogs.search(searchText))
+            rows.add(new String[]{match.catalog().alias() + "/" + match.name(), oneLine(match.entry().description),
+                    match.entry().source + (match.entry().tags.isEmpty() ? "" : "  [" + String.join(", ", match.entry().tags) + "]")});
+        List<String> searched = new ArrayList<>(List.of("installed"));
+        loaded.forEach(catalog -> searched.add(catalog.alias()));
+
+        if (rows.isEmpty()) {
+            System.out.println(needle.isEmpty() ? "No blueprints are installed, and no catalog lists any."
+                    : "No installed blueprint or catalog entry matches \"" + searchText.trim() + "\" (searched: "
+                    + String.join(", ", searched) + ").");
+        } else {
+            int width = rows.stream().mapToInt(row -> row[0].length()).max().orElse(10);
+            for (var row : rows) {
+                System.out.printf("%-" + width + "s  %s%n", row[0], row[1]);
+                if (!row[2].isEmpty()) System.out.printf("%-" + width + "s  %s%n", "", row[2]);
+            }
         }
         System.out.println();
-        System.out.println("Use one with: jgen -g <name> -o input.json   (or <catalog>/<name>, <name>@<version>)");
+        if (loaded.isEmpty())
+            System.out.println("No catalog could be read" + (offline ? " (offline, and none is cached)" : "")
+                    + "; only installed blueprints were searched.");
+        else if (loaded.stream().allMatch(catalog -> catalog.catalog().blueprints.isEmpty()))
+            System.out.println("The catalogs " + searched.subList(1, searched.size()) + " list no blueprints yet.");
+        if (!rows.isEmpty())
+            System.out.println("Use one with: jgen -g <name> -o <folder>   (catalog entries also as <catalog>/<name> or <name>@<version>)");
     }
 
     private static String oneLine(String text) {
@@ -421,7 +467,7 @@ public class GenMain implements Runnable {
         if (blueprint.fetchedFrom != null) System.out.println("Source      " + blueprint.fetchedFrom);
         if (blueprint.sha256 != null) System.out.println("SHA-256     " + blueprint.sha256);
         System.out.println("Use it with: jgen -g " + (blueprint.fetchedFrom != null ? blueprint.fetchedFrom : blueprint.name)
-                + " -o input.json");
+                + " -o <folder>");
     }
 
     private BlueprintConfig captureBlueprint(Scanner scanner,List<BlueprintConfig> list){
@@ -431,14 +477,22 @@ public class GenMain implements Runnable {
         return list.get(c-1);
     }
 
+    /** The -c configuration, else ~/.jgen/configs/default.json if it exists, else the bundled one. */
     private Config obtainConfig(){
-        if (configFile != null){
-            if (!configFile.exists()){
-                System.err.println("Missing config file " + configFile);
-                System.exit(1);
-            }
-            return configProvider.obtainConfig(configFile);
+        if (configFile != null) {
+            Path path = configPath(configFile);
+            if (!Files.isRegularFile(path))
+                throw new IllegalArgumentException("Missing configuration " + path + " (create it with: jgen -e "
+                        + (path.startsWith(configsFolder()) ? path.getFileName().toString().replaceFirst("\\.json$", "") : path) + ")");
+            System.out.println("Using the configuration " + path);
+            return configProvider.obtainConfig(path.toFile());
         }
+        Path defaultConfig = configsFolder().resolve(DEFAULT_CONFIG_NAME + ".json");
+        if (Files.isRegularFile(defaultConfig)) {
+            System.out.println("Using the configuration " + defaultConfig);
+            return configProvider.obtainConfig(defaultConfig.toFile());
+        }
+        System.out.println("Using the bundled configuration (make your own default with: jgen -e default)");
         return configProvider.obtainDefaultConfig();
     }
 

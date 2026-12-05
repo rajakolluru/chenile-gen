@@ -1,0 +1,55 @@
+package {{com}}.{{company}}.{{org}}.{{extensionName}};
+
+import org.chenile.jgen.ext.Extensions;
+import org.chenile.jgen.ext.TemplateEngine;
+
+import java.io.Reader;
+import java.io.Writer;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * A template engine for files ending in {@code .{{engineExt}}}: {@code ${key}} is replaced by the input, and
+ * {@code ${key|helper}} by the input passed through a template helper, e.g. {@code ${projectName|kebabCase}}.
+ * JGen picks the engine by file extension and drops the extension: {@code NOTES.md.{{engineExt}}} becomes
+ * {@code NOTES.md}. Listed in {@code META-INF/services/org.chenile.jgen.ext.TemplateEngine}.
+ *
+ * <p>This is a deliberately small engine with no dependencies. To plug in a real template language
+ * (FreeMarker, Velocity, …), call it from {@link #render} and shade the library into this jar.</p>
+ */
+public class {{ExtensionName}}TemplateEngine implements TemplateEngine {
+    private static final Pattern VARIABLE = Pattern.compile("\\$\\{([A-Za-z0-9_]+)(?:\\|([A-Za-z0-9_]+))?\\}");
+
+    @Override public String name() { return "{{engineName}}"; }
+
+    /** With its dot, and unique among the installed engines. */
+    @Override public String extension() { return ".{{engineExt}}"; }
+
+    @Override
+    public void render(Reader template, String templateName, Map<String, Object> data, Writer out) throws Exception {
+        StringBuilder text = new StringBuilder();
+        char[] buffer = new char[8192];
+        for (int n; (n = template.read(buffer)) > 0; ) text.append(buffer, 0, n);
+
+        Matcher matcher = VARIABLE.matcher(text);
+        StringBuilder result = new StringBuilder();
+        while (matcher.find()) {
+            Object value = data.get(matcher.group(1));
+            String rendered = value == null ? "" : value.toString();      // missing renders empty, as in Mustache
+            if (matcher.group(2) != null) rendered = helper(matcher.group(2), templateName).apply(rendered);
+            matcher.appendReplacement(result, Matcher.quoteReplacement(rendered));
+        }
+        matcher.appendTail(result);
+        out.write(result.toString());     // no HTML escaping: JGen generates code and configuration
+        out.flush();
+    }
+
+    private Function<String, String> helper(String name, String templateName) {
+        Function<String, String> helper = Extensions.helpers().get(name);
+        if (helper == null)
+            throw new IllegalArgumentException("Unknown template helper " + name + " in " + templateName);
+        return helper;
+    }
+}

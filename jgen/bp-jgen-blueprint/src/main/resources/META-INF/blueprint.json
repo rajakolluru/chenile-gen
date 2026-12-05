@@ -20,20 +20,31 @@
       "defaultValue": "${defaultDestFolder}"
     },
     {
+      "name": "buildInJgen",
+      "type": "BOOLEAN",
+      "description": "Will you compile this under chenile-gen/jgen",
+      "defaultValue": "n",
+      "helpText": "y: a bp-* module of the chenile-gen/jgen build (parent org.chenile.jgen:jgen, generate it into chenile-gen/jgen and add it to the modules there). n: a self-contained Maven project that builds anywhere."
+    },
+    {
       "name": "standaloneRepo",
       "type": "BOOLEAN",
       "description": "Generate as a standalone Git repository",
       "defaultValue": "n",
-      "helpText": "y: a self-contained Maven project with its own pom, README, release workflow and a local Git repository ready to push. n: a bp-* module for the chenile-gen build."
+      "helpText": "y: also a README, a release workflow and a local Git repository ready to push. n: just the Maven project.",
+      "visibleWhen": {
+        "buildInJgen": "false"
+      }
     },
     {
       "name": "groupId",
       "type": "STRING",
       "description": "Maven groupId of the blueprint jar",
-      "defaultValue": "${com}.${company}",
+      "defaultValue": "${com}.${company}.${org}",
       "validation": "JAVA_PACKAGE",
+      "helpText": "Defaults to com.company.org from the JGen configuration.",
       "visibleWhen": {
-        "standaloneRepo": "true"
+        "buildInJgen": "false"
       }
     },
     {
@@ -43,7 +54,7 @@
       "defaultValue": "0.1.0",
       "validation": "VERSION",
       "visibleWhen": {
-        "standaloneRepo": "true"
+        "buildInJgen": "false"
       }
     },
     {
@@ -56,27 +67,6 @@
         "standaloneRepo": "true"
       },
       "validation": "GITHUB_REPOSITORY"
-    },
-    {
-      "name": "pathTag",
-      "type": "BOOLEAN",
-      "description": "Include a sample path tag extension",
-      "defaultValue": "n",
-      "helpText": "y: a PathTag class (++key++ in a name becomes the kebab-case input), its services file, a template that uses it and a test."
-    },
-    {
-      "name": "languagePack",
-      "type": "BOOLEAN",
-      "description": "Include a sample language pack extension",
-      "defaultValue": "n",
-      "helpText": "y: a LanguagePack class with a validation rule and a template helper, an input that uses the rule, a template that uses the helper and a test."
-    },
-    {
-      "name": "templateEngine",
-      "type": "BOOLEAN",
-      "description": "Include a sample template engine extension",
-      "defaultValue": "n",
-      "helpText": "y: a TemplateEngine class for files ending in .<blueprintName> that replaces key and key|helper placeholders, a template it renders and a test."
     },
     {
       "name": "security",

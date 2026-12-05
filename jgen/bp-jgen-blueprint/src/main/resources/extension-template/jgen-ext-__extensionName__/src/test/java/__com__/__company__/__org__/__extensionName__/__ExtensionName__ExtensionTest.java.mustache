@@ -1,0 +1,76 @@
+package {{com}}.{{company}}.{{org}}.{{extensionName}};
+
+import org.chenile.jgen.blueprints.BlueprintConfig;
+import org.chenile.jgen.blueprints.BlueprintExecutor;
+import org.chenile.jgen.blueprints.BlueprintInputService;
+import org.chenile.jgen.blueprints.Registry;
+import org.chenile.jgen.config.Config;
+import org.chenile.jgen.config.ConfigProvider;
+import org.chenile.jgen.ext.Extensions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * The extensions in this jar are found through META-INF/services, as JGen finds them, and used by the
+ * {{extensionName}}-sample blueprint in src/test/resources. That blueprint is test-only: the jar exposes none.
+ */
+class {{ExtensionName}}ExtensionTest {
+    @TempDir Path output;
+
+    private Path generate(Map<String, Object> inputs) throws Exception {
+        BlueprintConfig blueprint = Registry.blueprints.get("{{extensionName}}-sample");
+        assertNotNull(blueprint, "src/test/resources/META-INF/blueprint.json should be on the test class path");
+        Config config = new ConfigProvider().obtainDefaultConfig();
+        Map<String, Object> map = new HashMap<>(new BlueprintInputService().buildInputMap(blueprint, config, inputs));
+        map.put("destFolder", output.toString());
+        new BlueprintExecutor().execute(blueprint, config, map);
+        return output.resolve(inputs.get("projectName").toString());
+    }
+
+    @Test void theExtensionsAreInstalled() {
+{{#pathTag}}
+        assertTrue(Extensions.all().containsKey("{{tagName}}"), "path tag");
+{{/pathTag}}
+{{#languagePack}}
+        assertTrue(Extensions.all().containsKey("{{packName}}"), "language pack");
+{{/languagePack}}
+{{#templateEngine}}
+        assertTrue(Extensions.all().containsKey("{{engineName}}"), "template engine");
+{{/templateEngine}}
+    }
+{{#pathTag}}
+
+    @Test void thePathTagNamesAFileAfterAnInput() throws Exception {
+        Path project = generate(Map.of("projectName", "orderDesk"));
+        assertTrue(Files.isRegularFile(project.resolve("order-desk.md")), "++projectName++.md renamed");
+    }
+{{/pathTag}}
+{{#languagePack}}
+
+    @Test void theLanguagePackValidatesAndHelps() throws Exception {
+        assertTrue(Extensions.rule("{{ruleName}}").isValid("order-desk"));
+        assertFalse(Extensions.rule("{{ruleName}}").isValid("Order Desk"));
+        assertEquals("order-desk", Extensions.helpers().get("{{helperName}}").apply("Order Desk"));
+        assertThrows(Exception.class, () -> generate(Map.of("projectName", "demo", "label", "Not A Label")));
+        Path project = generate(Map.of("projectName", "orderDesk", "label", "desk"));
+        assertTrue(Files.readString(project.resolve("README.md")).contains("into a label: order-desk"));
+    }
+{{/languagePack}}
+{{#templateEngine}}
+
+    @Test void theTemplateEngineRendersItsFiles() throws Exception {
+        Path project = generate(Map.of("projectName", "orderDesk"));
+        assertFalse(Files.exists(project.resolve("NOTES.md.{{engineExt}}")));
+        String notes = Files.readString(project.resolve("NOTES.md"));
+        assertTrue(notes.contains("# Notes for orderDesk"), notes);
+        assertTrue(notes.contains("`order-desk` is the projectName input"), notes);
+    }
+{{/templateEngine}}
+}

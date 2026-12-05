@@ -30,12 +30,23 @@ _jgen_blueprints() {
   compadd -S '' -X 'or a GitHub reference, or a local template-only folder' -- 'github:' 'dir:'
 }
 
+# Configuration names: the files in ~/.jgen/configs (or $JGEN_HOME_DIR/configs), without .json.
+_jgen_configs() {
+  local -a names
+  names=( ${JGEN_HOME_DIR:-$HOME/.jgen}/configs/*.json(N:t:r) )
+  if [[ $PREFIX == /* ]]; then
+    _files
+  else
+    _describe -t configs 'configuration (or an absolute path)' names
+  fi
+}
+
 _jgen() {
   _arguments -s -S \
-    '(-c --config)'{-c+,--config=}'[use this JGen configuration]:config file:_files -g "*.json(-.)"' \
-    '(-e --emit-config)'{-e+,--emit-config=}'[emit the configuration; with -g, a folder for samples]::file or folder:_files' \
+    '(-c --config)'{-c+,--config=}'[use ~/.jgen/configs/NAME.json or an absolute path]:configuration:_jgen_configs' \
+    '(-e --emit-config)'{-e+,--emit-config=}'[write ~/.jgen/configs/NAME.json (or an absolute path); with -g, used for the sample]:new configuration name: ' \
     '(-f --input-file)'{-f+,--input-file=}'[generate from a JSON input file]:input file:_files -g "*.json(-.)"' \
-    '(-o --output-file)'{-o+,--output-file=}'[write the sample input to this file]:file:_files' \
+    '(-o --output-folder)'{-o+,--output-folder=}'[folder for the sample input (required with -g)]:folder:_directories' \
     '(-g --generate-blueprint-file)'{-g+,--generate-blueprint-file=}'[emit a sample input for a blueprint]:blueprint:_jgen_blueprints' \
     '(-r --regenerate)'{-r+,--regenerate=}'[regenerate a generated project and classify every file]:project:_directories' \
     '--into=[folder to regenerate into]:folder:_directories' \
@@ -43,7 +54,8 @@ _jgen() {
     '--fetch=[fetch, verify and cache a blueprint]:blueprint:_jgen_blueprints' \
     '--trust[trust the blueprint sources used in this run]' \
     '--offline[use only installed and cached blueprints]' \
-    '--search=-[search the blueprint catalogs]::text: ' \
+    '(-l --list)'{-l,--list}'[list installed and cached blueprints]' \
+    '--search=-[search installed blueprints and the catalogs]::text: ' \
     '--extensions[list installed template engines, language packs and path tags]' \
     '--completion=[print a completion script]:shell:(bash zsh fish)' \
     '(- *)'{-h,--help}'[show help]' \

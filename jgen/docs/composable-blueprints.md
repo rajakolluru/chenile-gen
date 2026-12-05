@@ -126,6 +126,7 @@ Each built-in blueprint declares one `POM_Dependencies` field named
 | `chenile-interceptor` | `<interceptorName>/pom.xml` |
 | `it` | `bdd-it-<app>/pom.xml` |
 | `jgen-blueprint` | `bp-<blueprintName>/pom.xml` |
+| `jgen-extension` | `jgen-ext-<extensionName>/pom.xml` |
 | `chenile-ecosystem` | Ecosystem root `pom.xml`; inherited by its generated children |
 
 ## CLI, portal, and programmatic callers
@@ -135,7 +136,7 @@ asks whether to set a parent, then captures its coordinates, and collects
 repeated dependency records. The portal exposes these types as JSON text areas
 and publishes their built-in coordinate fields in its blueprint schema.
 
-`jgen.sh -g <blueprint> -o input.json` emits `super_pom: null` and empty dependency
+`jgen.sh -g <blueprint> -o <folder>` emits `super_pom: null` and empty dependency
 arrays. They can be left unchanged to use the existing defaults.
 
 Programmatic callers can pass the same maps and lists through

@@ -1,11 +1,8 @@
 {
-  "initHook" : "org.chenile.jgen.blueprint.{{blueprintName}}.Init{{BlueprintName}}Blueprint",
+  "initHook" : "{{com}}.{{company}}.{{org}}.{{blueprintName}}.Init{{BlueprintName}}Blueprint",
   "name" : "{{blueprintName}}",
   "description" : "Generates a {{BlueprintName}} project",
   "templateFolder": "{{blueprintName}}-template",
-{{#anyExtension}}
-  "requires": [{{{requiresJson}}}],
-{{/anyExtension}}
   "inputFields" :[
     {
       "name" : "projectName",
@@ -26,16 +23,6 @@
       "description": "Destination Folder",
       "defaultValue" : "${defaultDestFolder}"
     },
-{{#languagePack}}
-    {
-      "name" : "label",
-      "type" : "STRING",
-      "description": "A label for the project, e.g. order-desk",
-      "defaultValue" : "my-project",
-      "validation" : "{{ruleName}}",
-      "helpText" : "Checked by the {{ruleName}} rule of the {{packName}} language pack in this blueprint's jar."
-    },
-{{/languagePack}}
     {
       "name" : "includeExtras",
       "type" : "BOOLEAN",

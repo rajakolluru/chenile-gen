@@ -29,12 +29,13 @@ class ComposableBlueprintIntegrationTest {
         Map.entry("chenile-interceptor", new String[]{"interceptor-template/__interceptorName__/pom.xml.mustache"}),
         Map.entry("it", new String[]{"bdd-it/bdd-it-__app__/pom.xml.mustache"}),
         Map.entry("jgen-blueprint", new String[]{"blueprint-template/bp-__blueprintName__/pom.xml.mustache"}),
+        Map.entry("jgen-extension", new String[]{"extension-template/jgen-ext-__extensionName__/pom.xml.mustache"}),
         Map.entry("chenile-ecosystem", new String[]{"ecosystem-template/pom.xml.mustache"}));
 
     private Map<String, Object> values() {
         var provider = new ConfigProvider();
         Map<String, Object> values = new HashMap<>(provider.getConfigAsMap(provider.obtainDefaultConfig()));
-        for (String key : List.of("service", "namespace", "batch", "monolith", "application", "interceptorName", "app", "blueprintName", "ecosystem")) {
+        for (String key : List.of("service", "namespace", "batch", "monolith", "application", "interceptorName", "app", "blueprintName", "extensionName", "ecosystem")) {
             values.put(key, "example"); values.put(key + "Version", "1.0.0");
         }
         values.put("serviceVersion", "1.0.0"); return values;
@@ -76,9 +77,9 @@ class ComposableBlueprintIntegrationTest {
 
     @Test void cliEmitsRunnableOptionalCompositionInputs() throws Exception {
         var json = new ObjectMapper();
-        Path sample = temporary.resolve("sample.json");
-        assertEquals(0, new picocli.CommandLine(new GenMain()).execute("-g", "minimonolith", "-o", sample.toString()));
-        var emitted = json.readTree(sample.toFile());
+        Path folder = temporary.resolve("sample");
+        assertEquals(0, new picocli.CommandLine(new GenMain()).execute("-g", "minimonolith", "-o", folder.toString()));
+        var emitted = json.readTree(folder.resolve("input-file.json").toFile());
         assertTrue(emitted.get("super_pom").isNull()); assertTrue(emitted.get("dependencies").isArray());
     }
     @Test void builtInNamesRejectInvalidJavaInputsWhilePreservingProjectAndRouteNames() {

@@ -3,7 +3,7 @@
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
-{{#standaloneRepo}}
+{{^buildInJgen}}
     {{#parentArtifactId}}
     <parent>
         <groupId>{{parentGroupId}}</groupId>
@@ -13,7 +13,7 @@
     </parent>
     {{/parentArtifactId}}
 
-    <!-- A standalone JGen blueprint. `mvn package` builds the blueprint jar; see README.md. -->
+    <!-- A self-contained JGen blueprint project. `mvn package` builds the blueprint jar. -->
     <groupId>{{groupId}}</groupId>
     <artifactId>bp-{{blueprintName}}</artifactId>
     <version>${revision}</version>
@@ -64,25 +64,10 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.5.3</version>
             </plugin>
-            {{#anyExtension}}
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-jar-plugin</artifactId>
-                <version>3.4.2</version>
-                <configuration>
-                    <archive>
-                        <!-- Implementation-Version lets blueprints require a minimum version: "{{firstExtension}}@1.0.0" -->
-                        <manifest>
-                            <addDefaultImplementationEntries>true</addDefaultImplementationEntries>
-                        </manifest>
-                    </archive>
-                </configuration>
-            </plugin>
-            {{/anyExtension}}
         </plugins>
     </build>
-{{/standaloneRepo}}
-{{^standaloneRepo}}
+{{/buildInJgen}}
+{{#buildInJgen}}
     {{#parentArtifactId}}
     <parent>
         <groupId>{{parentGroupId}}</groupId>
@@ -92,6 +77,7 @@
     </parent>
     {{/parentArtifactId}}
     {{^parentArtifactId}}
+    <!-- A module of the chenile-gen/jgen build: add it to the <modules> of chenile-gen/jgen/pom.xml. -->
     <parent>
         <artifactId>jgen</artifactId>
         <groupId>org.chenile.jgen</groupId>
@@ -120,5 +106,5 @@
         </dependency>
         {{/dependencies}}
     </dependencies>
-{{/standaloneRepo}}
+{{/buildInJgen}}
 </project>

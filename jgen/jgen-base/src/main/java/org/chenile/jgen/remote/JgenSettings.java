@@ -14,7 +14,7 @@ import java.util.TreeMap;
 
 /**
  * {@code ~/.jgen/settings.json} (which sources are trusted) and {@code ~/.jgen/blueprints.lock.json} (the SHA-256
- * first seen for each fetched blueprint version).
+ * first seen for each fetched blueprint version). {@code ~/.jgen/configs} holds the JGen configurations.
  */
 public class JgenSettings {
     /** Trusted out of the box: the official Chenile organisations. */
@@ -47,8 +47,9 @@ public class JgenSettings {
         }
     }
 
+    /** {@code ~/.jgen}, moved by the system property {@code jgen.home.dir} or else by {@code JGEN_HOME_DIR}. */
     public static Path home() {
-        String override = System.getenv("JGEN_HOME_DIR");
+        String override = System.getProperty("jgen.home.dir", System.getenv("JGEN_HOME_DIR"));
         return override != null && !override.isBlank() ? Path.of(override)
                 : Path.of(System.getProperty("user.home"), ".jgen");
     }

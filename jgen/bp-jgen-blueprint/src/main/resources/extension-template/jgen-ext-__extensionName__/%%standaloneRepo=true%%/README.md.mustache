@@ -1,0 +1,50 @@
+# jgen-ext-{{extensionName}}, JGen extensions
+
+[JGen](https://jgen.chenile.org) extensions, in `src/main/java/{{com}}/{{company}}/{{org}}/{{extensionName}}/`:
+
+{{#pathTag}}
+- **Path tag `{{tagName}}`** (`{{ExtensionName}}KebabTag`): `++key++` in a file or folder name becomes the kebab-case
+  form of the input.
+{{/pathTag}}
+{{#languagePack}}
+- **Language pack `{{packName}}`** (`{{ExtensionName}}Pack`): the `{{ruleName}}` validation rule and the
+  `{{helperName}}` template helper.
+{{/languagePack}}
+{{#templateEngine}}
+- **Template engine `{{engineName}}`** (`{{ExtensionName}}TemplateEngine`): renders `*.{{engineExt}}` files, with
+  `${key}` and `${key|helper}`.
+{{/templateEngine}}
+
+Each is listed in a file under `src/main/resources/META-INF/services/`. The jar contains no blueprint.
+
+## Use it
+
+JGen loads extensions from the jars in its blueprints folders when it starts. Download the jar from a release, or
+build it with `mvn package`, and put it in `~/.jgen/blueprints` (or a folder in `JGEN_BLUEPRINTS`). Check with
+`jgen --extensions`. A blueprint that relies on these extensions names them in its `blueprint.json`:
+
+```json
+"requires": [{{{requiresJson}}}]
+```
+
+A blueprint fetched with `jgen -g github:…` is loaded in isolation and cannot contribute extensions, so ship
+extensions as their own jar, like this one. See [extending JGen](https://jgen.chenile.org/extensions/).
+
+## Develop it
+
+```bash
+mvn test        # loads the extensions like JGen does and generates a project with a test-only blueprint
+mvn package     # builds target/jgen-ext-{{extensionName}}-<version>.jar
+```
+
+`src/test/resources/META-INF/blueprint.json` and `src/test/resources/{{extensionName}}-sample-template/` are a
+blueprint used only by the tests. Keep `jgen-base` at `provided` scope and shade any other library.
+
+## Release it
+
+Push a version tag. `.github/workflows/release.yml` builds the jar with that version and attaches it to a GitHub
+release:
+
+```bash
+git tag 0.2.0 && git push origin 0.2.0
+```

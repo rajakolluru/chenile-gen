@@ -1,0 +1,49 @@
+package {{com}}.{{company}}.{{org}}.{{extensionName}};
+
+import org.chenile.jgen.ext.Extensions;
+import org.chenile.jgen.template.model.TemplateContext;
+import org.chenile.jgen.template.tags.PathTag;
+
+import java.io.File;
+import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * A path tag: {@code ++key++} in a file or folder name becomes the kebab-case form of the input {@code key}, so
+ * {@code ++projectName++.md} with projectName = orderDesk becomes {@code order-desk.md}.
+ *
+ * <p>JGen walks the generated tree once per tag, in {@link #order()}, and calls {@link #process} for every name
+ * that {@link #matches}. 250 runs after placeholders ({@code __key__}, 200) and before dots ({@code _DoT_}, 300).
+ * Listed in {@code META-INF/services/org.chenile.jgen.template.tags.PathTag}.</p>
+ */
+public class {{ExtensionName}}KebabTag implements PathTag {
+    private static final Pattern KEY = Pattern.compile("\\+\\+([A-Za-z0-9_]+)\\+\\+");
+
+    /** Unique across every installed extension; blueprints name it in "requires". */
+    @Override public String name() { return "{{tagName}}"; }
+
+    @Override public int order() { return 250; }
+
+    /** Cheap: process() is called only for names that contain the marker. */
+    @Override public boolean matches(String name) { return name.contains("++"); }
+
+    @Override
+    public void process(File file, TemplateContext context) {
+        Function<String, String> kebabCase = Extensions.helpers().get("kebabCase");
+        Matcher matcher = KEY.matcher(file.getName());
+        StringBuilder newName = new StringBuilder();
+        while (matcher.find()) {
+            Object value = context.map.get(matcher.group(1));
+            if (value == null)
+                throw new IllegalArgumentException("No input named " + matcher.group(1) + " for " + file);
+            matcher.appendReplacement(newName, Matcher.quoteReplacement(kebabCase.apply(value.toString())));
+        }
+        matcher.appendTail(newName);
+        File target = new File(file.getParentFile(), newName.toString());
+        if (target.exists())
+            throw new IllegalStateException("Cannot rename " + file + " to " + target.getName() + ": it already exists");
+        if (!file.renameTo(target))
+            throw new IllegalStateException("Cannot rename " + file + " to " + target.getName());
+    }
+}

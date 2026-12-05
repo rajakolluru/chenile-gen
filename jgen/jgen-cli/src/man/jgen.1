@@ -7,24 +7,25 @@
 jgen - generate projects from blueprints
 .SH SYNOPSIS
 .PP
-\f[B]jgen\f[R] [\f[B]-c\f[R] \f[I]config\f[R]]
+\f[B]jgen\f[R] [\f[B]-c\f[R] \f[I]name\f[R]]
 .PP
 \f[B]jgen\f[R] \f[B]-f\f[R] \f[I]input.json\f[R] [\f[B]-c\f[R]
-\f[I]config\f[R]] [\f[B]--trust\f[R]] [\f[B]--offline\f[R]]
+\f[I]name\f[R]] [\f[B]--trust\f[R]] [\f[B]--offline\f[R]]
 .PP
-\f[B]jgen\f[R] \f[B]-g\f[R] \f[I]blueprint\f[R] [\f[B]-o\f[R]
-\f[I]file\f[R] | \f[B]-e\f[R] \f[I]folder\f[R]] [\f[B]-c\f[R]
-\f[I]config\f[R]] [\f[B]--trust\f[R]] [\f[B]--offline\f[R]]
+\f[B]jgen\f[R] \f[B]-g\f[R] \f[I]blueprint\f[R] \f[B]-o\f[R]
+\f[I]folder\f[R] [\f[B]-e\f[R] \f[I]name\f[R]] [\f[B]-c\f[R]
+\f[I]name\f[R]] [\f[B]--trust\f[R]] [\f[B]--offline\f[R]]
 .PP
-\f[B]jgen\f[R] \f[B]-e\f[R] \f[I]config-file\f[R]
+\f[B]jgen\f[R] \f[B]-e\f[R] \f[I]name\f[R]
 .PP
 \f[B]jgen\f[R] \f[B]-r\f[R] \f[I]project\f[R] [\f[B]--into\f[R]
 \f[I]folder\f[R]] [\f[B]--blueprint\f[R] \f[I]blueprint\f[R]]
-[\f[B]-c\f[R] \f[I]config\f[R]] [\f[B]--trust\f[R]]
-[\f[B]--offline\f[R]]
+[\f[B]-c\f[R] \f[I]name\f[R]] [\f[B]--trust\f[R]] [\f[B]--offline\f[R]]
 .PP
 \f[B]jgen\f[R] \f[B]--fetch\f[R] \f[I]reference\f[R] [\f[B]--trust\f[R]]
 [\f[B]--offline\f[R]]
+.PP
+\f[B]jgen\f[R] \f[B]-l\f[R]
 .PP
 \f[B]jgen\f[R] \f[B]--search\f[R] [\f[I]text\f[R]] [\f[B]--offline\f[R]]
 .PP
@@ -86,14 +87,17 @@ After generating, jgen writes a generation record into the project (see
 blueprint and report what changed.
 .SH MODES
 .PP
-jgen does one thing per run.
-When several mode options are given, the first of \f[B]--fetch\f[R],
-\f[B]-r\f[R], \f[B]-g\f[R] and \f[B]-e\f[R] wins.
+jgen does one thing per run, with one exception: \f[B]-e\f[R] can be
+combined with \f[B]-g\f[R].
+jgen then writes the configuration first and builds the sample from it.
+Otherwise, when several mode options are given, the first of
+\f[B]--fetch\f[R], \f[B]-r\f[R], \f[B]-g\f[R] and \f[B]-e\f[R] wins.
 With none of them, jgen generates a project.
 .TP
 \f[B]Interactive generation\f[R] (no mode option)
-If a \f[I]config\f[R] folder exists in the current directory, jgen
-offers its files as alternatives to the default configuration.
+Unless \f[B]-c\f[R] is given, jgen offers the configurations in
+\f[I]\[ti]/.jgen/configs/\f[R] (see \f[B]CONFIGURATION\f[R]), with the
+default first, when there is more than one to choose from.
 It then lists the installed blueprints, asks you to choose one, and
 prompts for each input.
 Each prompt shows the input\[cq]s validation rule and default value.
@@ -105,13 +109,17 @@ The whole file is validated first, and every error is listed.
 Keys that the blueprint does not declare are reported as warnings and
 ignored.
 .TP
-\f[B]Sample input\f[R] (\f[B]-g\f[R])
+\f[B]Sample input\f[R] (\f[B]-g\f[R], with \f[B]-o\f[R])
 Writes a JSON input file for a blueprint, filled with its default
 values, ready to edit and pass to \f[B]-f\f[R].
+It goes into the folder given with \f[B]-o\f[R], together with any
+companion sample files.
 .TP
-\f[B]Configuration\f[R] (\f[B]-e\f[R] without \f[B]-g\f[R])
+\f[B]Configuration\f[R] (\f[B]-e\f[R])
 Writes a copy of the default configuration to edit and pass to
 \f[B]-c\f[R].
+With \f[B]-g\f[R], the configuration is written first and the sample is
+built from it.
 .TP
 \f[B]Regeneration\f[R] (\f[B]-r\f[R])
 Regenerates a project with the current blueprint, into a separate
@@ -122,14 +130,16 @@ The original project is never modified.
 Fetches, verifies and caches a blueprint from GitHub, and describes it.
 .SH OPTIONS
 .TP
-\f[B]-c\f[R], \f[B]--config\f[R] \f[I]file\f[R]
-Use this JGen configuration instead of the bundled default.
-The configuration sets the Java package segments (\f[I]com\f[R],
-\f[I]company\f[R], \f[I]org\f[R]), the Chenile version used in generated
-projects, and defaults such as the destination folder.
+\f[B]-c\f[R], \f[B]--config\f[R] \f[I]name\f[R]
+Use the configuration \f[I]\[ti]/.jgen/configs/name.json\f[R]
+(\f[I].json\f[R] is optional), or the file at an absolute path.
+Relative paths are refused.
+Without \f[B]-c\f[R], jgen uses
+\f[I]\[ti]/.jgen/configs/default.json\f[R] if it exists, and the bundled
+configuration otherwise (see \f[B]CONFIGURATION\f[R]).
 A missing file is an error.
 With \f[B]-r\f[R], use this configuration instead of the one recorded in
-the project.
+the project; without \f[B]-c\f[R], \f[B]-r\f[R] uses the recorded one.
 .TP
 \f[B]-f\f[R], \f[B]--input-file\f[R] \f[I]file\f[R]
 Generate from the inputs in \f[I]file\f[R], a JSON object.
@@ -143,25 +153,31 @@ Emit a sample input file for \f[I]blueprint\f[R], an installed name or a
 \f[B]github:\f[R] reference.
 The sample keeps the reference in its \f[B]blueprint\f[R] key, so
 \f[B]-f\f[R] later resolves the same blueprint.
-Without \f[B]-o\f[R] or \f[B]-e\f[R], the sample is printed on standard
-output.
+\f[B]-o\f[R] is required.
 .TP
-\f[B]-o\f[R], \f[B]--output-file\f[R] \f[I]file\f[R]
-With \f[B]-g\f[R]: write the sample to \f[I]file\f[R].
-It cannot be combined with \f[B]-e\f[R] \f[I]folder\f[R].
+\f[B]-o\f[R], \f[B]--output-folder\f[R] \f[I]folder\f[R]
+Required with \f[B]-g\f[R].
+jgen writes \f[I]input-file.json\f[R] into \f[I]folder\f[R], creating it
+if needed, together with any companion sample files the blueprint
+provides (for example a workflow XML or a process definition), named
+\f[I]input-file-field.ext\f[R].
+It refuses to overwrite an existing \f[I]input-file.json\f[R] or
+companion file, and fails if \f[I]folder\f[R] is an existing file.
 .TP
-\f[B]-e\f[R], \f[B]--emit-config\f[R] [\f[I]name\f[R]]
-Without \f[B]-g\f[R]: write the default configuration to
-\f[I]config/name.json\f[R].
-The \f[I]config/\f[R] folder is created if needed, and \f[I].json\f[R]
-is added if missing.
+\f[B]-e\f[R], \f[B]--emit-config\f[R] \f[I]name\f[R]
+Write a copy of the bundled configuration to
+\f[I]\[ti]/.jgen/configs/name.json\f[R] (\f[I].json\f[R] is optional),
+or to an absolute path.
+Relative paths are refused, and an existing file is never overwritten.
+\f[B]-e default\f[R] creates the configuration used by every run without
+\f[B]-c\f[R].
 .RS
 .PP
-With \f[B]-g\f[R]: \f[I]name\f[R] is a folder.
-jgen writes \f[I]input-file.json\f[R] there, together with any companion
-sample files the blueprint provides (for example a workflow XML or a
-process definition).
-It refuses to overwrite existing companion files.
+With \f[B]-g\f[R]: the configuration is written first, and the
+sample\[cq]s default values come from it unless \f[B]-c\f[R] names
+another configuration.
+Edit both, then generate with \f[B]jgen -c\f[R] \f[I]name\f[R]
+\f[B]-f\f[R] \f[I]folder/input-file.json\f[R].
 .RE
 .TP
 \f[B]-r\f[R], \f[B]--regenerate\f[R] \f[I]project\f[R]
@@ -226,12 +242,24 @@ Fetch the blueprint at \f[I]reference\f[R], verify it and cache it.
 jgen prints its name, description, exact source and SHA-256, and the
 \f[B]-g\f[R] command to use it.
 .TP
+\f[B]-l\f[R], \f[B]--list\f[R]
+List the blueprints jgen can use without contacting GitHub: the
+installed ones, then entries from cached catalogs, then cached
+\f[B]github:\f[R] releases, each with its description.
+Use \f[B]--search\f[R] to search the installed blueprints and the
+catalogs online.
+.TP
 \f[B]--search\f[R] [\f[I]text\f[R]]
-Search the blueprint catalogs (see \f[B]CATALOGS\f[R]) for entries whose
-name, description or tags contain \f[I]text\f[R]; without
-\f[I]text\f[R], list every entry.
-Each result shows \f[I]catalog\f[R]/\f[I]name\f[R], its description,
-source and tags.
+Search the installed blueprints, by name, description and category, and
+then the blueprint catalogs (see \f[B]CATALOGS\f[R]), by name,
+description and tags, for \f[I]text\f[R] (ignoring case).
+Without \f[I]text\f[R], list everything.
+Installed results show as \f[B]installed/\f[R]\f[I]name\f[R] with their
+description and category; catalog results as
+\f[I]catalog\f[R]/\f[I]name\f[R] with their description, source and
+tags.
+jgen says so when no catalog could be read, or when the catalogs list no
+blueprints yet.
 .TP
 \f[B]--extensions\f[R]
 List the installed extensions: template engines with the file extension
@@ -261,6 +289,28 @@ Print a usage summary and exit.
 Print jgen\[cq]s version, the Chenile version generated projects target
 by default, and the Chenile version jgen was built with (see
 \f[B]VERSIONS\f[R]), then exit.
+.SH CONFIGURATION
+.PP
+A configuration is a JSON file that sets the Java package segments
+(\f[I]com\f[R], \f[I]company\f[R], \f[I]org\f[R]), the Chenile version
+generated projects target (\f[I]chenileVersion\f[R]), the remote style
+for generated Git repositories (\f[I]gitRemoteProtocol\f[R]), and the
+values blueprint defaults refer to, such as \f[I]defaultDestFolder\f[R].
+Blueprint inputs refer to them as \f[I]${name}\f[R].
+.PP
+Configurations live in one place, \f[I]\[ti]/.jgen/configs/\f[R] (under
+\f[B]JGEN_HOME_DIR\f[R] if set), so they can be used from any folder.
+\f[B]-c\f[R] and \f[B]-e\f[R] take a name, which means
+\f[I]\[ti]/.jgen/configs/name.json\f[R], or an absolute path for a
+configuration kept elsewhere, such as in a project\[cq]s repository.
+Relative paths are refused.
+.PP
+\f[B]default\f[R] is special.
+When \f[I]\[ti]/.jgen/configs/default.json\f[R] exists, every run
+without \f[B]-c\f[R] uses it; otherwise jgen uses the configuration
+bundled with it.
+Create it with \f[B]jgen -e default\f[R], then edit it.
+jgen prints which configuration each run uses.
 .SH BLUEPRINT REFERENCES
 .PP
 A blueprint is named by its installed name (for example
@@ -369,6 +419,10 @@ An extension is a jar that lists its classes in
 Put the jar in a blueprints folder (see \f[B]FILES\f[R]).
 Extension names are unique, and built-in extensions can\[cq]t be
 replaced.
+\f[B]jgen -g jgen-extension\f[R] starts one: a \f[I]jgen-ext-name\f[R]
+project with a path tag, a language pack and/or a template engine,
+tested through a sample blueprint that exists only under
+\f[I]src/test\f[R].
 .PP
 A blueprint names what it needs in \f[B]requires\f[R], as \f[I]name\f[R]
 or \f[I]name\f[R]\[at]\f[I]minimum-version\f[R].
@@ -435,8 +489,8 @@ The installation folder.
 The launcher sets it.
 .TP
 \f[B]JGEN_HOME_DIR\f[R]
-Use this folder instead of \f[I]\[ti]/.jgen\f[R] for settings, the lock
-file and the cache.
+Use this folder instead of \f[I]\[ti]/.jgen\f[R] for configurations,
+settings, the lock file and the cache.
 Useful in CI.
 .TP
 \f[B]GITHUB_TOKEN\f[R], \f[B]GH_TOKEN\f[R]
@@ -470,9 +524,11 @@ The SHA-256 first seen for each fetched blueprint version.
 \f[I]\[ti]/.jgen/cache/github/owner/repo/version/\f[R]
 Cached blueprint jars.
 .TP
-\f[I]config/\f[R]
-Configuration files, written by \f[B]-e\f[R] and offered by interactive
-generation.
+\f[I]\[ti]/.jgen/configs/\f[R]
+Named configurations, written by \f[B]-e\f[R], used by \f[B]-c\f[R] and
+offered by interactive generation.
+\f[I]default.json\f[R], when present, is used by every run without
+\f[B]-c\f[R].
 .TP
 \f[I]\[ti]/.cache/jgen/blueprint-names\f[R]
 The blueprint list used by shell completion (under
@@ -505,8 +561,27 @@ Generate a Chenile service from an edited sample:
 .IP
 .nf
 \f[C]
-jgen -g chenile-service -o orders.json
-jgen -f orders.json
+jgen -g chenile-service -o orders
+jgen -f orders/input-file.json
+\f[R]
+.fi
+.PP
+Emit a configuration and a sample input in one run, then generate with
+both:
+.IP
+.nf
+\f[C]
+jgen -e acme -g chenile-service -o orders
+jgen -c acme -f orders/input-file.json
+\f[R]
+.fi
+.PP
+Make your own default configuration, used by every run without
+\f[B]-c\f[R]:
+.IP
+.nf
+\f[C]
+jgen -e default
 \f[R]
 .fi
 .PP
@@ -515,7 +590,7 @@ XML:
 .IP
 .nf
 \f[C]
-jgen -g wfcustom -e specs/
+jgen -g wfcustom -o specs
 jgen -f specs/input-file.json
 \f[R]
 .fi
@@ -526,8 +601,8 @@ Use a blueprint published on GitHub, then pin it for CI
 .nf
 \f[C]
 jgen --fetch github:acme/jgen-terraform\[at]1.2.0
-jgen -g github:acme/jgen-terraform\[at]1.2.0#sha256:<hex> -o tf.json
-jgen -f tf.json --trust
+jgen -g github:acme/jgen-terraform\[at]1.2.0#sha256:<hex> -o tf
+jgen -f tf/input-file.json --trust
 \f[R]
 .fi
 .PP
@@ -536,17 +611,26 @@ Start a new blueprint in its own Git repository, ready to push (set
 .IP
 .nf
 \f[C]
-jgen -g jgen-blueprint -o new-blueprint.json
-jgen -f new-blueprint.json
+jgen -g jgen-blueprint -o new-blueprint
+jgen -f new-blueprint/input-file.json
 \f[R]
 .fi
 .PP
-Find a blueprint in the catalogs and use it by name:
+Start a kebab-case path tag extension (path tag is the default choice):
+.IP
+.nf
+\f[C]
+jgen -g jgen-extension -o kebab
+jgen -f kebab/input-file.json
+\f[R]
+.fi
+.PP
+Find a blueprint, installed or in the catalogs, and use it by name:
 .IP
 .nf
 \f[C]
 jgen --search terraform
-jgen -g terraform\[at]1.2.0 -o tf.json
+jgen -g terraform\[at]1.2.0 -o tf
 \f[R]
 .fi
 .PP
@@ -555,9 +639,9 @@ from GitHub once tagged:
 .IP
 .nf
 \f[C]
-jgen -g dir:./jgen-terraform -o tf.json
-jgen -f tf.json
-jgen -g github:acme/jgen-terraform\[at]0.1.0 -o tf.json
+jgen -g dir:./jgen-terraform -o tf
+jgen -f tf/input-file.json
+jgen -g github:acme/jgen-terraform\[at]0.1.0 -o tf-github
 \f[R]
 .fi
 .PP
@@ -566,7 +650,7 @@ Install a blueprint jar of your own:
 .nf
 \f[C]
 cp target/bp-docs-site-1.0.jar \[ti]/.jgen/blueprints/
-jgen -g docs-site -o docs.json
+jgen -g docs-site -o docs
 \f[R]
 .fi
 .PP
@@ -584,7 +668,7 @@ Work without network access:
 .IP
 .nf
 \f[C]
-jgen -g github:acme/jgen-terraform --offline -o tf.json
+jgen -g github:acme/jgen-terraform --offline -o tf
 \f[R]
 .fi
 .SH VERSIONS
@@ -594,8 +678,8 @@ from Chenile\[cq]s (2.1.\f[I]x\f[R]); 2.5.1 follows 2.1.35.
 jgen depends only on released Chenile versions.
 Generated projects target the Chenile version in the configuration\[cq]s
 \f[B]chenileVersion\f[R], which defaults to the latest released Chenile.
-Change it with a config file (\f[B]-c\f[R], or \f[B]-e\f[R] to create
-one).
+Change it in a configuration (\f[B]-e\f[R] to create one, \f[B]-c\f[R]
+to use it; see \f[B]CONFIGURATION\f[R]).
 A blueprint that needs a newer Chenile says so with
 \f[B]sinceVersion\f[R] and refuses an older \f[B]chenileVersion\f[R].
 jgen\[cq]s own libraries are published as
